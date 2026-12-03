@@ -162,6 +162,30 @@ async fn generated_client_sqlite_crud() {
         ..Default::default()
     }).await.unwrap().unwrap();
     assert_eq!(first_selected.name.as_deref(), Some("Upserted Batch1"));
+    assert!(first_selected.count.is_none());
+
+    let unique_selected = client.user().find_unique(&UserFindUniqueArgs {
+        where_: Some(UserWhereInput {
+            id: Some(StringFilter { equals: user.id.clone(), ..Default::default() }),
+            ..Default::default()
+        }),
+        select: Some(vec!["id".into(), "email".into(), "name".into(), "created_at".into()]),
+        ..Default::default()
+    }).await.unwrap().unwrap();
+    assert_eq!(unique_selected.email, user.email);
+    assert!(unique_selected.count.is_none());
+
+    // Verify generated entity struct deserializes `_count` into `count` and omits it when absent
+    let hydrated_user: an5_client::models::User = serde_json::from_value(json!({
+        "id": "u-count",
+        "email": "count@example.com",
+        "name": "Counted",
+        "_count": { "orders": 3 }
+    })).unwrap();
+    assert_eq!(
+        hydrated_user.count.as_ref().and_then(|m| m.get("orders")).copied(),
+        Some(3)
+    );
 
     // Verify BoolFilter.not and DateTimeFilter.in_list/not_in serialize as expected
     let bool_json = serde_json::to_value(&BoolFilter { not: Some(false), ..Default::default() }).unwrap();
@@ -181,6 +205,7 @@ async fn generated_client_sqlite_crud() {
             email: Some(StringFilter { starts_with: Some("batch".into()), ..Default::default() }),
             ..Default::default()
         }),
+        ..Default::default()
     }).await.unwrap();
     assert_eq!(deleted_batches, 2);
 

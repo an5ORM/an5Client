@@ -259,6 +259,8 @@ impl EmbeddingConfigTable {
         let row = self.db.table("EmbeddingConfig")
             .find_unique(&FindManyArgs {
                 r#where: to_value(&args.where_)?,
+                select: args.select.as_ref().map(|s| serde_json::json!(s)),
+                include: args.include.clone(),
                 ..Default::default()
             })
             .await?;
@@ -439,6 +441,8 @@ impl LlmConfigTable {
         let row = self.db.table("LlmConfig")
             .find_unique(&FindManyArgs {
                 r#where: to_value(&args.where_)?,
+                select: args.select.as_ref().map(|s| serde_json::json!(s)),
+                include: args.include.clone(),
                 ..Default::default()
             })
             .await?;
@@ -619,6 +623,8 @@ impl UserTable {
         let row = self.db.table("User")
             .find_unique(&FindManyArgs {
                 r#where: to_value(&args.where_)?,
+                select: args.select.as_ref().map(|s| serde_json::json!(s)),
+                include: args.include.clone(),
                 ..Default::default()
             })
             .await?;
@@ -799,6 +805,8 @@ impl OrderTable {
         let row = self.db.table("Order")
             .find_unique(&FindManyArgs {
                 r#where: to_value(&args.where_)?,
+                select: args.select.as_ref().map(|s| serde_json::json!(s)),
+                include: args.include.clone(),
                 ..Default::default()
             })
             .await?;
