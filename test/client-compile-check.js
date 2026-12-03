@@ -55,6 +55,107 @@ function kotlinc() {
   return null;
 }
 
+function gradle() {
+  for (const candidate of [
+    process.env.GRADLE_HOME && path.join(process.env.GRADLE_HOME, 'bin', 'gradle'),
+    'gradle',
+  ].filter(Boolean)) {
+    try {
+      execFileSync(candidate, ['-version'], { stdio: 'ignore' });
+      return candidate;
+    } catch {
+      // try the next candidate
+    }
+  }
+  return null;
+}
+
+function isGradleResolutionFailure(error) {
+  const output = `${error.message || ''}${error.stdout || ''}${error.stderr || ''}`;
+  return /No cached version|Could not resolve|Could not download|Could not find|Connection (refused|reset|timed out)|UnknownHost|timed? ?out/i.test(
+    output
+  );
+}
+
+function runGradleKotlinCheck(gradleTool, javacTool, workDir) {
+  const adapterClasses = path.join(workDir, 'adapter-classes');
+  fs.mkdirSync(adapterClasses, { recursive: true });
+  const adapterList = path.join(workDir, 'adapter-java.txt');
+  const adapterJava = sources(path.join(adapters, 'java', 'src', 'main', 'java'), '.java');
+  fs.writeFileSync(adapterList, adapterJava.join('\n'), 'utf8');
+  execFileSync(javacTool, ['-d', adapterClasses, `@${adapterList}`], { stdio: 'inherit' });
+
+  const projectDir = path.join(workDir, 'kotlin-gradle');
+  fs.mkdirSync(projectDir, { recursive: true });
+  fs.writeFileSync(path.join(projectDir, 'settings.gradle.kts'), 'rootProject.name = "an5-client-kotlin-check"\n', 'utf8');
+  const kotlinAdapterSrc = path.join(adapters, 'kotlin', 'src', 'main', 'kotlin');
+  const kotlinClientSrc = path.join(client, 'kotlin');
+  fs.writeFileSync(
+    path.join(projectDir, 'build.gradle.kts'),
+    `plugins {
+    kotlin("jvm") version "2.0.21"
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation(files(${JSON.stringify(adapterClasses)}))
+    implementation(kotlin("stdlib"))
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8)
+    }
+}
+
+sourceSets {
+    named("main") {
+        kotlin.srcDir(${JSON.stringify(kotlinAdapterSrc)})
+        kotlin.srcDir(${JSON.stringify(kotlinClientSrc)})
+    }
+}
+`,
+    'utf8'
+  );
+
+  const run = (extraArgs) =>
+    execFileSync(gradleTool, [...extraArgs, '--no-daemon', '-p', projectDir, 'compileKotlin'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+  try {
+    run(['--offline']);
+    return true;
+  } catch (offlineError) {
+    if (!isGradleResolutionFailure(offlineError)) {
+      if (offlineError.stdout) process.stdout.write(offlineError.stdout);
+      if (offlineError.stderr) process.stderr.write(offlineError.stderr);
+      throw offlineError;
+    }
+    try {
+      run([]);
+      return true;
+    } catch (onlineError) {
+      if (isGradleResolutionFailure(onlineError)) {
+        console.log('client-compile-check: Gradle could not resolve Kotlin dependencies, skipping the Kotlin client');
+        return false;
+      }
+      if (onlineError.stdout) process.stdout.write(onlineError.stdout);
+      if (onlineError.stderr) process.stderr.write(onlineError.stderr);
+      throw onlineError;
+    }
+  }
+}
+
 function swift() {
   for (const candidate of [
     process.env.SWIFT_HOME && path.join(process.env.SWIFT_HOME, 'usr', 'bin', 'swift'),
@@ -91,7 +192,13 @@ try {
 
     const kotlinTool = kotlinc();
     if (!kotlinTool) {
-      console.log('client-compile-check: kotlinc not installed, skipping the Kotlin client');
+      const gradleTool = gradle();
+      if (!gradleTool) {
+        console.log('client-compile-check: neither kotlinc nor gradle installed, skipping the Kotlin client');
+      } else if (runGradleKotlinCheck(gradleTool, javacTool, work)) {
+        console.log('an5Client Kotlin client compiles clean (via Gradle)');
+        ran++;
+      }
     } else {
       const stdlib = path.join(path.dirname(path.dirname(kotlinTool)), 'lib', 'kotlin-stdlib.jar');
       execFileSync(
