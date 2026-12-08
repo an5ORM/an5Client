@@ -74,6 +74,20 @@ assert.ok(fs.existsSync(path.join(root, 'test', 'dotnet-sqlite-smoke.js')), 'Exp
 assert.strictEqual(pkg.scripts['test:go'], 'cd golang && go test ./... && cd ../test/golang-runtime && go test -mod=mod ./...', 'Expected Go runtime test script');
 assert.strictEqual(pkg.scripts['test:rust'], 'node test/rust-compile-check.js', 'Expected Rust compile test script');
 assert.strictEqual(pkg.scripts['test:java'], 'node test/client-compile-check.js', 'Expected JVM and Swift client compile test script');
+assert.ok(fs.existsSync(path.join(root, 'test', 'java', 'An5ClientSqliteRuntime.java')), 'Expected Java SQLite runtime test');
+assert.ok(fs.existsSync(path.join(root, 'test', 'kotlin', 'An5ClientSqliteRuntime.kt')), 'Expected Kotlin SQLite runtime test');
+assert.ok(fs.existsSync(path.join(root, 'test', 'swift', 'Package.swift')), 'Expected Swift SQLite runtime test package');
+
+const javaModelClient = fs.readFileSync(path.join(root, 'java', 'ModelClient.java'), 'utf8');
+assert.ok(javaModelClient.includes('public List<T> findMany(Map<String, Object> where)'), 'Expected Java ModelClient findMany(where) overload');
+assert.ok(javaModelClient.includes('public T findFirst()'), 'Expected Java ModelClient no-arg findFirst() overload');
+assert.ok(javaModelClient.includes('public long count()'), 'Expected Java ModelClient no-arg count() overload');
+assert.ok(javaModelClient.includes('public int createMany(List<T> values)'), 'Expected Java ModelClient createMany(values) overload');
+assert.ok(javaModelClient.includes('public int deleteMany()'), 'Expected Java ModelClient no-arg deleteMany() overload');
+const javaViewClient = fs.readFileSync(path.join(root, 'java', 'ViewClient.java'), 'utf8');
+assert.ok(javaViewClient.includes('public List<T> findMany(Map<String, Object> where)'), 'Expected Java ViewClient findMany(where) overload');
+assert.ok(javaViewClient.includes('public T findFirst()'), 'Expected Java ViewClient no-arg findFirst() overload');
+assert.ok(javaViewClient.includes('public long count()'), 'Expected Java ViewClient no-arg count() overload');
 
 const dotnetDbContext = fs.readFileSync(path.join(root, 'dotnet', 'An5DbContext.cs'), 'utf8');
 const dotnetTypes = fs.readFileSync(path.join(root, 'dotnet', 'An5OrmTypes.cs'), 'utf8');

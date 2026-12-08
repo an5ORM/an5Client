@@ -223,7 +223,7 @@ npm run generate
 ## Testing
 
 The package ships generated sources for multiple languages, so the local checks
-compile each target surface:
+compile and run SQLite runtime tests across each target surface:
 
 ```bash
 npm test
@@ -232,6 +232,7 @@ npm run test:python
 npm run test:dotnet
 npm run test:go
 npm run test:rust
+npm run test:java
 ```
 
 ## License

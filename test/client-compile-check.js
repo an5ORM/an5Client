@@ -17,6 +17,24 @@ const path = require('path');
 
 const adapters = path.join(__dirname, '..', '..', 'an5Adapters');
 const client = path.join(__dirname, '..');
+const libDir = process.env.AN5_JAVA_LIB_DIR || path.join(os.tmpdir(), 'an5-java-libs');
+const driverUrl = 'https://repo1.maven.org/maven2/org/xerial/sqlite-jdbc/3.46.1.3/sqlite-jdbc-3.46.1.3.jar';
+
+function resolveSqliteJdbc() {
+  fs.mkdirSync(libDir, { recursive: true });
+  const driverJar = path.join(libDir, path.basename(driverUrl));
+  if (fs.existsSync(driverJar)) return driverJar;
+  try {
+    console.log(`client-compile-check: fetching ${path.basename(driverJar)}`);
+    execFileSync('curl', ['-fsSL', '--retry', '3', '--retry-all-errors', '-o', driverJar, driverUrl], {
+      stdio: 'inherit',
+    });
+    return driverJar;
+  } catch {
+    console.log('client-compile-check: sqlite-jdbc unavailable, skipping JVM SQLite runtime tests');
+    return null;
+  }
+}
 function sources(dir, extension) {
   if (!fs.existsSync(dir)) return [];
   return fs
@@ -77,7 +95,7 @@ function isGradleResolutionFailure(error) {
   );
 }
 
-function runGradleKotlinCheck(gradleTool, javacTool, workDir) {
+function runGradleKotlinCheck(gradleTool, javacTool, workDir, driverJar) {
   const adapterClasses = path.join(workDir, 'adapter-classes');
   fs.mkdirSync(adapterClasses, { recursive: true });
   const adapterList = path.join(workDir, 'adapter-java.txt');
@@ -90,10 +108,17 @@ function runGradleKotlinCheck(gradleTool, javacTool, workDir) {
   fs.writeFileSync(path.join(projectDir, 'settings.gradle.kts'), 'rootProject.name = "an5-client-kotlin-check"\n', 'utf8');
   const kotlinAdapterSrc = path.join(adapters, 'kotlin', 'src', 'main', 'kotlin');
   const kotlinClientSrc = path.join(client, 'kotlin');
+  const kotlinTestSrc = path.join(client, 'test', 'kotlin');
+  const hasRuntimeTest = fs.existsSync(path.join(kotlinTestSrc, 'An5ClientSqliteRuntime.kt'));
+  const driverDep = driverJar ? `\n    runtimeOnly(files(${JSON.stringify(driverJar)}))` : '';
+  const applicationBlock = hasRuntimeTest
+    ? `\napplication {\n    mainClass.set("an5.client.test.An5ClientSqliteRuntime")\n}\n`
+    : '';
+  const testSrcLine = hasRuntimeTest ? `\n        kotlin.srcDir(${JSON.stringify(kotlinTestSrc)})` : '';
   fs.writeFileSync(
     path.join(projectDir, 'build.gradle.kts'),
     `plugins {
-    kotlin("jvm") version "2.4.0"
+    kotlin("jvm") version "2.4.0"${hasRuntimeTest ? '\n    application' : ''}
 }
 
 repositories {
@@ -102,7 +127,7 @@ repositories {
 
 dependencies {
     implementation(files(${JSON.stringify(adapterClasses)}))
-    implementation(kotlin("stdlib"))
+    implementation(kotlin("stdlib"))${driverDep}
 }
 
 java {
@@ -115,25 +140,27 @@ kotlin {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8)
     }
 }
-
+${applicationBlock}
 sourceSets {
     named("main") {
         kotlin.srcDir(${JSON.stringify(kotlinAdapterSrc)})
-        kotlin.srcDir(${JSON.stringify(kotlinClientSrc)})
+        kotlin.srcDir(${JSON.stringify(kotlinClientSrc)})${testSrcLine}
     }
 }
 `,
     'utf8'
   );
 
+  const task = hasRuntimeTest && driverJar ? 'run' : 'compileKotlin';
   const run = (extraArgs) =>
-    execFileSync(gradleTool, [...extraArgs, '--no-daemon', '-p', projectDir, 'compileKotlin'], {
+    execFileSync(gradleTool, [...extraArgs, '--no-daemon', '-p', projectDir, task], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
 
   try {
-    run(['--offline']);
+    const out = run(['--offline']);
+    if (task === 'run' && out) process.stdout.write(out);
     return true;
   } catch (offlineError) {
     if (!isGradleResolutionFailure(offlineError)) {
@@ -142,7 +169,8 @@ sourceSets {
       throw offlineError;
     }
     try {
-      run([]);
+      const out = run([]);
+      if (task === 'run' && out) process.stdout.write(out);
       return true;
     } catch (onlineError) {
       if (isGradleResolutionFailure(onlineError)) {
@@ -190,31 +218,64 @@ try {
     console.log(`an5Client Java client compiles clean (${all.length} files)`);
     ran++;
 
+    const driverJar = resolveSqliteJdbc();
+    const javaRuntimeTest = path.join(client, 'test', 'java', 'An5ClientSqliteRuntime.java');
+    if (driverJar && fs.existsSync(javaRuntimeTest)) {
+      const testClasses = path.join(work, 'java-test-classes');
+      fs.mkdirSync(testClasses, { recursive: true });
+      const javaBin = javacTool.endsWith('javac') ? javacTool.replace(/javac$/, 'java') : 'java';
+      execFileSync(javacTool, ['-cp', classes, '-d', testClasses, javaRuntimeTest], { stdio: 'inherit' });
+      execFileSync(
+        javaBin,
+        ['-cp', `${testClasses}${path.delimiter}${classes}${path.delimiter}${driverJar}`, 'An5ClientSqliteRuntime'],
+        { stdio: 'inherit' }
+      );
+    }
+
     const kotlinTool = kotlinc();
     if (!kotlinTool) {
       const gradleTool = gradle();
       if (!gradleTool) {
         console.log('client-compile-check: neither kotlinc nor gradle installed, skipping the Kotlin client');
-      } else if (runGradleKotlinCheck(gradleTool, javacTool, work)) {
+      } else if (runGradleKotlinCheck(gradleTool, javacTool, work, driverJar)) {
         console.log('an5Client Kotlin client compiles clean (via Gradle)');
         ran++;
       }
     } else {
       const stdlib = path.join(path.dirname(path.dirname(kotlinTool)), 'lib', 'kotlin-stdlib.jar');
+      const kotlinClasses = path.join(work, 'kotlin-classes');
+      fs.mkdirSync(kotlinClasses, { recursive: true });
+      const kotlinFiles = [
+        ...sources(path.join(adapters, 'kotlin', 'src', 'main', 'kotlin'), '.kt'),
+        ...sources(path.join(client, 'kotlin'), '.kt'),
+        ...sources(path.join(client, 'test', 'kotlin'), '.kt'),
+      ];
       execFileSync(
         kotlinTool,
         [
           '-classpath',
           [classes, fs.existsSync(stdlib) ? stdlib : null].filter(Boolean).join(path.delimiter),
           '-d',
-          work,
-          ...sources(path.join(adapters, 'kotlin', 'src', 'main', 'kotlin'), '.kt'),
-          ...sources(path.join(client, 'kotlin'), '.kt'),
+          kotlinClasses,
+          ...kotlinFiles,
         ],
         { stdio: 'inherit' }
       );
       console.log('an5Client Kotlin client compiles clean');
       ran++;
+
+      if (driverJar && fs.existsSync(stdlib)) {
+        const javaBin = javacTool.endsWith('javac') ? javacTool.replace(/javac$/, 'java') : 'java';
+        execFileSync(
+          javaBin,
+          [
+            '-cp',
+            [kotlinClasses, classes, stdlib, driverJar].join(path.delimiter),
+            'an5.client.test.An5ClientSqliteRuntime',
+          ],
+          { stdio: 'inherit' }
+        );
+      }
     }
   }
 
@@ -232,12 +293,13 @@ try {
     const packageDir = path.join(work, 'An5Client');
     fs.cpSync(path.join(client, 'swift'), packageDir, { recursive: true });
     const manifest = path.join(packageDir, 'Package.swift');
-    const runtimeIdentity = path.basename(path.join(adapters, 'swift'));
+    const adaptersSwift = path.join(adapters, 'swift');
+    const runtimeIdentity = path.basename(adaptersSwift);
     fs.writeFileSync(
       manifest,
       fs
         .readFileSync(manifest, 'utf8')
-        .replace(/\.package\(url: "[^"]+", from: "[^"]+"\)/, `.package(path: ${JSON.stringify(path.join(adapters, 'swift'))})`)
+        .replace(/\.package\(url: "[^"]+", from: "[^"]+"\)/, `.package(path: ${JSON.stringify(adaptersSwift)})`)
         .replace(/package: "an5Adapters"/, `package: ${JSON.stringify(runtimeIdentity)}`)
     );
     execFileSync(swiftTool, ['build', '--scratch-path', path.join(work, 'build')], {
@@ -245,6 +307,29 @@ try {
       stdio: 'inherit',
     });
     console.log('an5Client Swift client compiles clean');
+
+    const swiftRuntimeDir = path.join(client, 'test', 'swift');
+    if (fs.existsSync(path.join(swiftRuntimeDir, 'Package.swift'))) {
+      const runtimePackageDir = path.join(work, 'An5ClientRuntime');
+      fs.cpSync(swiftRuntimeDir, runtimePackageDir, { recursive: true });
+      const runtimeManifest = path.join(runtimePackageDir, 'Package.swift');
+      fs.writeFileSync(
+        runtimeManifest,
+        fs
+          .readFileSync(runtimeManifest, 'utf8')
+          .replace(/\.package\(path: "\.\.\/\.\.\/swift"\)/, '.package(path: "../An5Client")')
+          .replace(/\.package\(path: "\.\.\/\.\.\/\.\.\/an5Adapters\/swift"\)/, `.package(path: ${JSON.stringify(adaptersSwift)})`)
+          .replace(/package: "swift"/g, (match, offset, full) => {
+            const prefix = full.slice(Math.max(0, offset - 40), offset);
+            return prefix.includes('An5Client') ? 'package: "An5Client"' : `package: ${JSON.stringify(runtimeIdentity)}`;
+          })
+      );
+      execFileSync(swiftTool, ['test', '--scratch-path', path.join(work, 'build-runtime')], {
+        cwd: runtimePackageDir,
+        stdio: 'inherit',
+      });
+      console.log('an5Client Swift SQLite runtime tests passed');
+    }
     ran++;
   }
 } finally {

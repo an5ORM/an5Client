@@ -1,0 +1,232 @@
+package an5.client.test
+
+import an5.adapters.Sort
+import an5.adapters.eq
+import an5.adapters.notOf
+import an5.adapters.orOf
+import an5.client.An5Db
+import an5.client.An5Orm
+import an5.client.Order
+import an5.client.User
+import java.time.LocalDateTime
+
+/**
+ * Runtime SQLite integration test for the generated Kotlin client in `an5Client/kotlin`.
+ */
+object An5ClientSqliteRuntime {
+    private var failures = 0
+
+    private fun check(label: String, condition: Boolean) {
+        if (!condition) {
+            System.err.println("FAIL: $label")
+            failures++
+        }
+    }
+
+    private fun checkEquals(label: String, actual: Any?, expected: Any?) {
+        if (actual != expected) {
+            System.err.println("FAIL: $label (got $actual, expected $expected)")
+            failures++
+        }
+    }
+
+    private inline fun checkThrowsIllegalArgument(label: String, block: () -> Unit) {
+        try {
+            block()
+            System.err.println("FAIL: $label (expected IllegalArgumentException, none thrown)")
+            failures++
+        } catch (_: IllegalArgumentException) {
+            // Expected strict validation error.
+        } catch (other: Throwable) {
+            System.err.println("FAIL: $label (unexpected ${other::class.simpleName}: ${other.message})")
+            failures++
+        }
+    }
+
+    @JvmStatic
+    fun main(args: Array<String>) {
+        An5Db("sqlite::memory:").use { db ->
+            db.execute(
+                """
+                CREATE TABLE users (
+                    id TEXT PRIMARY KEY,
+                    email TEXT NOT NULL UNIQUE,
+                    name TEXT,
+                    createdAt TEXT NOT NULL DEFAULT '2026-01-01T00:00:00'
+                )
+                """.trimIndent(),
+            )
+            db.execute(
+                """
+                CREATE TABLE orders (
+                    id TEXT PRIMARY KEY,
+                    userId TEXT NOT NULL,
+                    total INTEGER NOT NULL,
+                    createdAt TEXT
+                )
+                """.trimIndent(),
+            )
+            db.execute("CREATE VIEW active_users AS SELECT id, email, name FROM users WHERE name IS NOT NULL")
+
+            val alice = db.user.create(User(id = "u1", email = "alice@example.com", name = "Alice"))
+            check("create returns persisted user", alice.email == "alice@example.com")
+
+            val createdCount = db.user.createMany(
+                listOf(
+                    User(id = "u2", email = "bob@example.com", name = "Bob"),
+                    User(id = "u3", email = "carol@example.com"),
+                ),
+            )
+            checkEquals("createMany count", createdCount, 2)
+            checkEquals("count all users", db.user.count(), 3L)
+
+            // Typed An5Orm.UserWhere + case-insensitive StringFilter
+            val ciWhere = An5Orm.UserWhere(
+                name = An5Orm.StringFilter.has("ALI").insensitive(),
+            ).build()
+            val ciUsers = db.user.findMany(ciWhere)
+            checkEquals("insensitive StringFilter count", ciUsers.size, 1)
+            checkEquals("insensitive StringFilter email", ciUsers[0].email, "alice@example.com")
+
+            // Empty OR / NOT + query builder
+            checkEquals("empty OR matches no rows", db.user.findMany(orOf()).size, 0)
+            val nonAlice = db.user.findMany {
+                where(notOf("id" eq "u1"))
+                orderBy("id", Sort.ASC)
+            }
+            checkEquals("notOf excludes u1", nonAlice.mapNotNull { it.id }, listOf("u2", "u3"))
+
+            // findFirst / findUnique / partial update / upsert
+            val bob = db.user.findUnique(mapOf("email" to "bob@example.com"))
+            check("findUnique finds bob", bob?.id == "u2")
+
+            val updatedBob = db.user.update(mapOf("id" to "u2"), User(name = "Robert"))
+            checkEquals("partial update preserves email", updatedBob?.email, "bob@example.com")
+            checkEquals("partial update sets name", updatedBob?.name, "Robert")
+
+            val upsertedExisting = db.user.upsert(
+                mapOf("id" to "u2"),
+                User(id = "u2", email = "ignored@example.com", name = "Ignored"),
+                User(name = "Bob Upserted"),
+            )
+            checkEquals("upsert existing updates name", upsertedExisting.name, "Bob Upserted")
+
+            val upsertedNew = db.user.upsert(
+                mapOf("id" to "u4"),
+                User(id = "u4", email = "dave@example.com", name = "Dave"),
+                User(name = "Dave Updated"),
+            )
+            checkEquals("upsert new inserts row", upsertedNew.email, "dave@example.com")
+
+            // View client read
+            checkEquals("active_users view row count", db.view("active_users").findMany().size, 3)
+
+            // Orders for aggregate + typed OrderGroupBy + OrderAggregateHaving
+            db.order.createMany(
+                listOf(
+                    Order(id = "o1", userId = "u1", total = 60, createdAt = LocalDateTime.of(2026, 1, 1, 0, 0)),
+                    Order(id = "o2", userId = "u1", total = 90),
+                    Order(id = "o3", userId = "u2", total = 40, createdAt = LocalDateTime.of(2026, 1, 2, 0, 0)),
+                    Order(id = "o4", userId = "u3", total = 200, createdAt = LocalDateTime.of(2026, 1, 3, 0, 0)),
+                ),
+            )
+
+            val agg = db.order.aggregate {
+                count()
+                sum("total")
+                min("total")
+                max("total")
+            }
+            checkEquals("aggregate _count", (agg["_count"] as Number).toInt(), 4)
+            checkEquals("aggregate _sum_total", (agg["_sum_total"] as Number).toInt(), 390)
+            checkEquals("aggregate _min_total", (agg["_min_total"] as Number).toInt(), 40)
+            checkEquals("aggregate _max_total", (agg["_max_total"] as Number).toInt(), 200)
+
+            val grouped = db.order.groupBy(
+                An5Orm.OrderGroupBy()
+                    .by("userId")
+                    .having(
+                        An5Orm.OrderAggregateHaving.orOf(
+                            An5Orm.OrderAggregateHaving(
+                                _count = An5Orm.OrderCountAggregateFilter(_all = An5Orm.NumberFilter.atLeast(2)),
+                                _sum = An5Orm.OrderNumericAggregateFilter(total = An5Orm.NumberFilter.atLeast(150)),
+                            ),
+                            An5Orm.OrderAggregateHaving(userId = An5Orm.StringFilter.`is`("u3")),
+                        ),
+                    )
+                    .orderBy(An5Orm.OrderOrderBy().asc("userId"))
+                    .count("_all", "createdAt")
+                    .sum("total"),
+            )
+            checkEquals("groupBy having rows", grouped.size, 2)
+            checkEquals("groupBy row 0 userId", grouped[0]["userId"], "u1")
+            checkEquals("groupBy row 0 _count", (grouped[0]["_count"] as Number).toInt(), 2)
+            checkEquals("groupBy row 0 _sum_total", (grouped[0]["_sum_total"] as Number).toInt(), 150)
+            checkEquals("groupBy row 1 userId", grouped[1]["userId"], "u3")
+
+            val paged = db.order.groupBy(
+                An5Orm.OrderGroupBy()
+                    .by("userId")
+                    .orderBy("userId", Sort.ASC)
+                    .skip(1),
+            )
+            checkEquals("groupBy skip(1) count", paged.size, 2)
+            checkEquals("groupBy skip(1) first userId", paged[0]["userId"], "u2")
+
+            // Transaction rollback and nested transaction rejection
+            var rolledBack = false
+            try {
+                db.transaction { tx ->
+                    tx.table("User").delete(mapOf("id" to "u4"))
+                    throw IllegalStateException("force rollback")
+                }
+            } catch (_: IllegalStateException) {
+                rolledBack = true
+            }
+            check("transaction rollback threw", rolledBack)
+            checkEquals("u4 persists after rollback", db.user.count(mapOf("id" to "u4")), 1L)
+
+            var nestedRejected = false
+            try {
+                db.transaction { tx ->
+                    tx.transaction { _ -> }
+                }
+            } catch (_: IllegalStateException) {
+                nestedRejected = true
+            }
+            check("nested transaction rejected", nestedRejected)
+
+            // Strict validation
+            checkThrowsIllegalArgument("unknown field") {
+                db.user.findMany(mapOf("nonexistent" to "x"))
+            }
+            checkThrowsIllegalArgument("unknown operator") {
+                db.user.findMany(mapOf("email" to mapOf("bogusOp" to "x")))
+            }
+            checkThrowsIllegalArgument("invalid StringFilter mode") {
+                db.user.findMany(
+                    An5Orm.UserWhere(name = An5Orm.StringFilter.`is`("Alice").mode("bogus")).build(),
+                )
+            }
+            checkThrowsIllegalArgument("ungrouped field in HAVING") {
+                db.order.groupBy(
+                    An5Orm.OrderGroupBy()
+                        .by("userId")
+                        .having(An5Orm.OrderAggregateHaving(total = An5Orm.NumberFilter.atLeast(10))),
+                )
+            }
+
+            // delete / deleteMany
+            val deleted = db.user.delete(mapOf("id" to "u4"))
+            checkEquals("delete returns removed user", deleted?.id, "u4")
+            checkEquals("deleteMany clears remaining users", db.user.deleteMany(), 3)
+            checkEquals("count after deleteMany", db.user.count(), 0L)
+        }
+
+        if (failures > 0) {
+            System.err.println("An5ClientSqliteRuntime failed with $failures failure(s).")
+            System.exit(1)
+        }
+        println("an5Client Kotlin SQLite runtime tests passed")
+    }
+}

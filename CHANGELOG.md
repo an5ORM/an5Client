@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- **Java, Kotlin, and Swift SQLite runtime test suites (`test:java`)** — `test/client-compile-check.js` now runs end-to-end in-memory SQLite verification against the generated `java/`, `kotlin/` (supporting both `kotlinc` and Gradle), and `swift/` clients (`test/java/An5ClientSqliteRuntime.java`, `test/kotlin/An5ClientSqliteRuntime.kt`, and `test/swift/`), covering CRUD, partial updates, `upsert`, `StringFilter` case-insensitive matching, `aggregate`, typed `groupBy` + `HAVING` filters, `view()` reads, transaction rollback, and strict query validation.
+- **Java `ModelClient` and `ViewClient` convenience overloads** — regenerated `java/ModelClient.java` and `java/ViewClient.java` with `findMany(Map<String, Object> where)`, no-arg `findFirst()`, and no-arg `count()` (plus `createMany(List<T>)` and no-arg `deleteMany()` on `ModelClient`).
+
 ## [0.2.0] - 2026-11-28
 
 ### Added
