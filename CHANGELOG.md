@@ -3,8 +3,6 @@
 ## [0.2.1] - 2026-12-14
 
 ### Added
-- **Generated client runtime coverage** — added in-memory SQLite runtime suites for the generated Java, Kotlin, and Swift clients, covering CRUD, partial updates, `upsert`, case-insensitive string filters, aggregates, typed `groupBy` with `HAVING`, `view()` reads, transaction rollback, and strict query validation.
-- **Java convenience overloads** — regenerated `ModelClient` and `ViewClient` with `findMany(Map<String, Object>)`, no-arg `findFirst()`/`count()`, `createMany(List<T>)`, and no-arg `deleteMany()`.
 - **Java, Kotlin, and Swift SQLite runtime test suites (`test:java`)** — `test/client-compile-check.js` now runs end-to-end in-memory SQLite verification against the generated `java/`, `kotlin/` (supporting both `kotlinc` and Gradle), and `swift/` clients (`test/java/An5ClientSqliteRuntime.java`, `test/kotlin/An5ClientSqliteRuntime.kt`, and `test/swift/`), covering CRUD, partial updates, `upsert`, `StringFilter` case-insensitive matching, `aggregate`, typed `groupBy` + `HAVING` filters, `view()` reads, transaction rollback, and strict query validation.
 - **Java `ModelClient` and `ViewClient` convenience overloads** — regenerated `java/ModelClient.java` and `java/ViewClient.java` with `findMany(Map<String, Object> where)`, no-arg `findFirst()`, and no-arg `count()` (plus `createMany(List<T>)` and no-arg `deleteMany()` on `ModelClient`).
 
