@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- **Regenerated `.NET` client (`dotnet/An5DbContext.cs`) with URI connection normalization and quoted PostgreSQL/MSSQL CRUD** — accepts `postgres://`/`postgresql://` and `sqlserver://`/`mssql://` URIs directly in `An5DbContext` (`An5Provider.NormalizePostgres` / `An5Provider.NormalizeMssql`) and quotes table and resolved column identifiers consistently across `FindMany`, `FindFirst`, `FindUnique`, `Create`, `Update`, `Delete`, `Count`, `UpdateMany`, `DeleteMany`, `Aggregate`, and `GroupBy`.
+- **Live PostgreSQL & SQL Server compiled `.NET` client integration (`test:integration:live:dotnet`)** — extended `test/dotnet/Program.cs` and `test/dotnet-sqlite-smoke.js` (`--live-only` + `POSTGRES_DATABASE_URL` / `MSSQL_DATABASE_URL`) to verify compiled `.NET` CRUD, case-insensitive `StringFilter` (`Contains`/`In`), `GroupBy` + `Having`, `Skip`-only pagination, and transaction commit/rollback against live PostgreSQL and SQL Server instances in CI.
+
 ## [0.2.1] - 2026-12-14
 
 ### Added

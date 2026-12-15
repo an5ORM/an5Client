@@ -56,6 +56,7 @@
     "test:package:smoke": "node test/package-smoke.js",
     "test:python": "node test/python-tests.js",
     "test:dotnet": "node test/dotnet-compile-check.js && node test/dotnet-sqlite-smoke.js",
+    "test:integration:live:dotnet": "node test/dotnet-sqlite-smoke.js --live-only",
     "test:go": "cd golang && go test ./... && cd ../test/golang-runtime && go test -mod=mod ./...",
     "test:rust": "node test/rust-compile-check.js",
     "test:java": "node test/client-compile-check.js"

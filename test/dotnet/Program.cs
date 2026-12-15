@@ -82,6 +82,26 @@ namespace SmokeTest
             Check("bare path", An5Provider.NormalizeSqlite("app.db"), "Data Source=app.db");
             Check("sqlite: prefix", An5Provider.NormalizeSqlite("sqlite:app.db"), "Data Source=app.db");
             Check("empty", An5Provider.NormalizeSqlite(""), "Data Source=:memory:");
+            Check(
+                "postgres uri",
+                An5Provider.NormalizePostgres("postgres://postgres:secret@db.local:5432/an5_ci?sslmode=require&options=-c%20search_path%3Dtenant_a"),
+                "Host=db.local;Port=5432;Database=an5_ci;Username=postgres;Password=secret;SSL Mode=require;Search Path=tenant_a"
+            );
+            Check(
+                "postgres ado passthrough",
+                An5Provider.NormalizePostgres("Host=localhost;Database=an5_ci"),
+                "Host=localhost;Database=an5_ci"
+            );
+            Check(
+                "mssql semicolon uri",
+                An5Provider.NormalizeMssql("sqlserver://localhost:1433;database=tempdb;user=sa;password=Pass123!;encrypt=false;trustServerCertificate=true"),
+                "Server=localhost,1433;Database=tempdb;User Id=sa;Password=Pass123!;Encrypt=false;TrustServerCertificate=true"
+            );
+            Check(
+                "mssql rfc uri",
+                An5Provider.NormalizeMssql("sqlserver://sa:p%40ss@localhost:1433/app?encrypt=false"),
+                "Server=localhost,1433;Database=app;User Id=sa;Password=p@ss;Encrypt=false"
+            );
         }
 
         private static void Crud(string dbPath)
@@ -382,17 +402,213 @@ namespace SmokeTest
             Check("dot order", string.Join(",", dotHits.Select(h => h.Id)), "d2,d1");
         }
 
-        private static int Main()
+        private static void LiveClientSuite(string label, string connectionString, An5Dialect expectedDialect)
         {
+            Console.WriteLine($"\n[live {label} compiled client]");
+            var ctx = new An5DbContext(connectionString);
+            Check($"live {label} dialect", ctx.Dialect, expectedDialect);
+
+            var suffix = Guid.NewGuid().ToString("N").Substring(0, 8);
+            var usersTbl = $"an5_cs_live_u_{suffix}";
+            var ordersTbl = $"an5_cs_live_o_{suffix}";
+            string Q(string ident) => An5Provider.Quote(ident, expectedDialect);
+            string DropSql(string tbl) => expectedDialect == An5Dialect.Mssql
+                ? $"IF OBJECT_ID('{tbl}', 'U') IS NOT NULL DROP TABLE {Q(tbl)}"
+                : $"DROP TABLE IF EXISTS {Q(tbl)}";
+
+            var prevUserTable = An5ClientMetadata.ModelToTable["User"];
+            var prevUsersTable = An5ClientMetadata.ModelToTable["Users"];
+            var prevOrderTable = An5ClientMetadata.ModelToTable["Order"];
+            var prevOrdersTable = An5ClientMetadata.ModelToTable["Orders"];
+
+            try
+            {
+                An5ClientMetadata.ModelToTable["User"] = usersTbl;
+                An5ClientMetadata.ModelToTable["Users"] = usersTbl;
+                An5ClientMetadata.ModelToTable["Order"] = ordersTbl;
+                An5ClientMetadata.ModelToTable["Orders"] = ordersTbl;
+
+                using (var conn = An5Provider.Open(connectionString, expectedDialect))
+                using (var cmd = conn.CreateCommand())
+                {
+                    var strCol = expectedDialect == An5Dialect.Mssql ? "NVARCHAR(255)" : "TEXT";
+                    var dtCol = expectedDialect == An5Dialect.Mssql ? "DATETIME2" : "TIMESTAMPTZ";
+                    cmd.CommandText = $@"
+CREATE TABLE {Q(usersTbl)} ({Q("id")} {strCol} PRIMARY KEY, {Q("email")} {strCol} NOT NULL UNIQUE, {Q("name")} {strCol} NULL, {Q("createdAt")} {dtCol} NOT NULL);
+CREATE TABLE {Q(ordersTbl)} ({Q("id")} {strCol} PRIMARY KEY, {Q("userId")} {strCol} NOT NULL, {Q("total")} INT NOT NULL, {Q("createdAt")} {dtCol} NOT NULL);";
+                    cmd.ExecuteNonQuery();
+                }
+
+                var users = new TableClient<An5Orm.Entities.User>(connectionString, usersTbl);
+                var orders = new TableClient<An5Orm.Entities.Order>(connectionString, ordersTbl);
+
+                users.Create(new An5Orm.Entities.User
+                {
+                    Id = "u1",
+                    Email = "alice@example.com",
+                    Name = "Alice",
+                    CreatedAt = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc),
+                });
+                users.CreateMany(new[]
+                {
+                    new An5Orm.Entities.User
+                    {
+                        Id = "u2",
+                        Email = "bob@example.com",
+                        Name = "Bob",
+                        CreatedAt = new DateTime(2026, 1, 3, 0, 0, 0, DateTimeKind.Utc),
+                    },
+                    new An5Orm.Entities.User
+                    {
+                        Id = "u3",
+                        Email = "carol@example.com",
+                        Name = null,
+                        CreatedAt = new DateTime(2026, 1, 4, 0, 0, 0, DateTimeKind.Utc),
+                    },
+                });
+                Check($"live {label} count", users.Count(), 3);
+                Check($"live {label} findUnique", users.FindUnique("u1")?.Email, "alice@example.com");
+
+                users.Update(new An5Orm.Entities.User
+                {
+                    Id = "u2",
+                    Email = "bob@example.com",
+                    Name = "Bobby",
+                    CreatedAt = new DateTime(2026, 1, 3, 0, 0, 0, DateTimeKind.Utc),
+                });
+                Check($"live {label} update", users.FindUnique("u2")?.Name, "Bobby");
+
+                var ciUsers = users.FindMany(new UserFindManyArgs
+                {
+                    Where = new UserWhereInput { Email = new StringFilter { Contains = "ALICE", Mode = "insensitive" } },
+                });
+                Check($"live {label} insensitive contains", ciUsers.Count == 1 ? ciUsers[0].Email : "", "alice@example.com");
+
+                var inCiUsers = users.FindMany(new UserFindManyArgs
+                {
+                    Where = new UserWhereInput { Email = new StringFilter { In = new List<string> { "ALICE@EXAMPLE.COM", "BOB@EXAMPLE.COM" }, Mode = "insensitive" } },
+                    OrderBy = new UserOrderByInput { Email = "asc" },
+                });
+                Check($"live {label} insensitive In", string.Join(",", inCiUsers.Select(u => u.Id)), "u1,u2");
+
+                orders.CreateMany(new[]
+                {
+                    new An5Orm.Entities.Order { Id = "o1", UserId = "u1", Total = 150, CreatedAt = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc) },
+                    new An5Orm.Entities.Order { Id = "o2", UserId = "u1", Total = 50, CreatedAt = new DateTime(2026, 2, 2, 0, 0, 0, DateTimeKind.Utc) },
+                    new An5Orm.Entities.Order { Id = "o3", UserId = "u2", Total = 120, CreatedAt = new DateTime(2026, 2, 3, 0, 0, 0, DateTimeKind.Utc) },
+                    new An5Orm.Entities.Order { Id = "o4", UserId = "u3", Total = 40, CreatedAt = new DateTime(2026, 2, 4, 0, 0, 0, DateTimeKind.Utc) },
+                });
+
+                var grouped = orders.GroupBy(new OrderGroupByArgs
+                {
+                    By = new List<string> { "UserId" },
+                    Count = true,
+                    Sum = new List<string> { "Total" },
+                    Having = new OrderAggregateHavingInput
+                    {
+                        OR = new List<OrderAggregateHavingInput>
+                        {
+                            new OrderAggregateHavingInput { _count = new OrderCountAggregateFilter { _all = new IntFilter { Gte = 2 } } },
+                            new OrderAggregateHavingInput { _sum = new OrderNumericAggregateFilter { Total = new NumberFilter { Gte = 120 } } },
+                        },
+                        NOT = new OrderAggregateHavingInput { UserId = new StringFilter { Equals = "u3" } },
+                    },
+                    OrderBy = new OrderOrderByInput { UserId = "asc" },
+                });
+                Check($"live {label} Order GroupBy Having", string.Join(",", grouped.Select(r => r["UserId"])), "u1,u2");
+                Check($"live {label} u1 _sum.Total", Convert.ToInt64(((Dictionary<string, object>)grouped[0]["_sum"])["Total"]), 200L);
+
+                var skipped = orders.GroupBy(new OrderGroupByArgs
+                {
+                    By = new List<string> { "UserId" },
+                    OrderBy = new OrderOrderByInput { UserId = "asc" },
+                    Skip = 1,
+                });
+                Check($"live {label} GroupBy skip-only", string.Join(",", skipped.Select(r => r["UserId"])), "u2,u3");
+
+                using (var tx = ctx.BeginTransaction())
+                {
+                    users.Create(new An5Orm.Entities.User
+                    {
+                        Id = "u_commit",
+                        Email = "commit@example.com",
+                        Name = "Commit",
+                        CreatedAt = DateTime.UtcNow,
+                    });
+                    tx.Commit();
+                }
+                Check($"live {label} tx commit count", users.Count(), 4);
+
+                using (var tx = ctx.BeginTransaction())
+                {
+                    users.Create(new An5Orm.Entities.User
+                    {
+                        Id = "u_rb",
+                        Email = "rb@example.com",
+                        Name = "Rollback",
+                        CreatedAt = DateTime.UtcNow,
+                    });
+                    tx.Rollback();
+                }
+                Check($"live {label} tx rollback count", users.Count(), 4);
+                Check($"live {label} DeleteMany", orders.DeleteMany(new OrderWhereInput { UserId = new StringFilter { Equals = "u3" } }), 1);
+            }
+            finally
+            {
+                An5ClientMetadata.ModelToTable["User"] = prevUserTable;
+                An5ClientMetadata.ModelToTable["Users"] = prevUsersTable;
+                An5ClientMetadata.ModelToTable["Order"] = prevOrderTable;
+                An5ClientMetadata.ModelToTable["Orders"] = prevOrdersTable;
+                try
+                {
+                    using var conn = An5Provider.Open(connectionString, expectedDialect);
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = $"{DropSql(ordersTbl)}; {DropSql(usersTbl)};";
+                    cmd.ExecuteNonQuery();
+                }
+                catch { }
+            }
+        }
+
+        private static int Main(string[] args)
+        {
+            bool liveOnly = args != null && args.Any(a => a == "--live-only");
             var dbPath = Path.Combine(Path.GetTempPath(), $"an5-client-sqlite-{Guid.NewGuid():N}.db");
             try
             {
                 Dialects();
                 TableNames();
                 ConnectionStrings();
-                Crud(dbPath);
-                Transactions(dbPath);
-                VectorSearchFallback(dbPath);
+                if (!liveOnly)
+                {
+                    Crud(dbPath);
+                    Transactions(dbPath);
+                    VectorSearchFallback(dbPath);
+                }
+
+                var requireLive = string.Equals(Environment.GetEnvironmentVariable("REQUIRE_LIVE_DB"), "1", StringComparison.Ordinal);
+                var pgUrl = Environment.GetEnvironmentVariable("POSTGRES_DATABASE_URL");
+                var mssqlUrl = Environment.GetEnvironmentVariable("MSSQL_DATABASE_URL");
+
+                if (!string.IsNullOrWhiteSpace(pgUrl))
+                {
+                    LiveClientSuite("PostgreSQL", pgUrl, An5Dialect.Postgres);
+                }
+                else if (requireLive)
+                {
+                    Console.WriteLine("  FAIL POSTGRES_DATABASE_URL is required when REQUIRE_LIVE_DB=1");
+                    _failed++;
+                }
+
+                if (!string.IsNullOrWhiteSpace(mssqlUrl))
+                {
+                    LiveClientSuite("SQL Server", mssqlUrl, An5Dialect.Mssql);
+                }
+                else if (requireLive)
+                {
+                    Console.WriteLine("  FAIL MSSQL_DATABASE_URL is required when REQUIRE_LIVE_DB=1");
+                    _failed++;
+                }
             }
             finally
             {
@@ -405,7 +621,7 @@ namespace SmokeTest
                 Console.WriteLine($"{_failed} CHECK FAIL");
                 return 1;
             }
-            Console.WriteLine("TAT CA CHECK PASS");
+            Console.WriteLine("ALL CHECKS PASSED");
             return 0;
         }
     }
