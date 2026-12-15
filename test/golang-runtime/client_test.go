@@ -552,6 +552,9 @@ func runLiveClientSuite(t *testing.T, label, connStr string, expectedDialect an5
 		if dialect == an5.DialectPostgres {
 			return fmt.Sprintf("$%d", n)
 		}
+		if dialect == an5.DialectMssql {
+			return fmt.Sprintf("@p%d", n)
+		}
 		return "?"
 	}
 	txInsert := fmt.Sprintf("INSERT INTO %s (%s, %s, %s) VALUES (%s, %s, %s)", qUsers, q("id"), q("email"), q("name"), ph(1), ph(2), ph(3))
