@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"net"
+	"net/url"
 	"reflect"
 	"sort"
 	"strings"
@@ -179,6 +181,322 @@ func detectDialect(connStr string) Dialect {
 		return DialectSqlite
 	}
 	return DialectMssql
+}
+
+// NormalizeDsn detects the dialect and normalizes connStr into a Go database/sql driver DSN.
+func NormalizeDsn(connStr string) (string, Dialect) {
+	dialect := detectDialect(connStr)
+	switch dialect {
+	case DialectPostgres:
+		return NormalizePostgresDsn(connStr), dialect
+	case DialectSqlite:
+		return NormalizeSqliteDsn(connStr), dialect
+	default:
+		return NormalizeMssqlDsn(connStr), dialect
+	}
+}
+
+// NormalizeSqliteDsn strips an5 SQLite prefixes such as "sqlite:" and "sqlite:///".
+func NormalizeSqliteDsn(connStr string) string {
+	trimmed := strings.TrimSpace(connStr)
+	lower := strings.ToLower(trimmed)
+	if strings.HasPrefix(lower, "sqlite://") {
+		rest := trimmed[len("sqlite://"):]
+		if rest == "/:memory:" || rest == ":memory:" {
+			return ":memory:"
+		}
+		return rest
+	}
+	if strings.HasPrefix(lower, "sqlite:") {
+		return trimmed[len("sqlite:"):]
+	}
+	return trimmed
+}
+
+// NormalizePostgresDsn normalizes PostgreSQL URIs or keyword/value strings into a URI DSN.
+func NormalizePostgresDsn(connStr string) string {
+	trimmed := strings.TrimSpace(connStr)
+	lower := strings.ToLower(trimmed)
+	if strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://") {
+		parsed, err := url.Parse(trimmed)
+		if err != nil {
+			return trimmed
+		}
+		if parsed.Scheme == "postgresql" {
+			parsed.Scheme = "postgres"
+		}
+		return parsed.String()
+	}
+
+	host := "localhost"
+	port := ""
+	database := ""
+	user := ""
+	password := ""
+	query := url.Values{}
+
+	for _, rawPart := range strings.Split(trimmed, ";") {
+		part := strings.TrimSpace(rawPart)
+		if part == "" {
+			continue
+		}
+		eq := strings.IndexByte(part, '=')
+		if eq < 0 {
+			continue
+		}
+		key := strings.ToLower(strings.TrimSpace(part[:eq]))
+		val := strings.TrimSpace(part[eq+1:])
+		switch key {
+		case "host", "server", "data source":
+			h, p := dsnSplitHostPort(val, ',', ':')
+			if h != "" {
+				host = h
+			}
+			if p != "" {
+				port = p
+			}
+		case "port":
+			port = val
+		case "database", "initial catalog":
+			database = val
+		case "username", "user", "user id", "uid":
+			user = val
+		case "password", "pwd":
+			password = val
+		case "sslmode", "ssl mode":
+			query.Set("sslmode", strings.ToLower(val))
+		default:
+			if key != "" && val != "" {
+				query.Set(strings.TrimSpace(part[:eq]), val)
+			}
+		}
+	}
+
+	u := &url.URL{
+		Scheme: "postgres",
+		Host:   dsnJoinHostPort(host, port),
+	}
+	if user != "" {
+		u.User = url.UserPassword(user, password)
+	}
+	if database != "" {
+		u.Path = "/" + database
+	}
+	u.RawQuery = query.Encode()
+	return u.String()
+}
+
+// NormalizeMssqlDsn converts sqlserver://, mssql://, RFC URIs, and ADO strings
+// into a canonical go-mssqldb connection URL (with ?database=... instead of a /db instance path).
+func NormalizeMssqlDsn(connStr string) string {
+	trimmed := strings.TrimSpace(connStr)
+	lower := strings.ToLower(trimmed)
+
+	work := trimmed
+	hasUriScheme := false
+	if strings.HasPrefix(lower, "sqlserver://") {
+		work = trimmed[len("sqlserver://"):]
+		hasUriScheme = true
+	} else if strings.HasPrefix(lower, "mssql://") {
+		work = trimmed[len("mssql://"):]
+		hasUriScheme = true
+	}
+
+	host := ""
+	port := "1433"
+	database := ""
+	user := ""
+	password := ""
+	encrypt := "true"
+	trust := "true"
+	extra := url.Values{}
+
+	parts := strings.Split(work, ";")
+	kvStart := 0
+	if hasUriScheme && len(parts) > 0 && dsnIsLeadingUriAuthority(parts[0]) {
+		leading := strings.TrimSpace(parts[0])
+		kvStart = 1
+		if leading != "" {
+			if parsed, err := url.Parse("sqlserver://" + leading); err == nil && parsed.Host != "" {
+				if h := parsed.Hostname(); h != "" {
+					host = h
+				}
+				if p := parsed.Port(); p != "" {
+					port = p
+				}
+				if parsed.User != nil {
+					user = parsed.User.Username()
+					if pw, ok := parsed.User.Password(); ok {
+						password = pw
+					}
+				}
+				if dbPath := strings.TrimLeft(parsed.Path, "/"); dbPath != "" {
+					database = dbPath
+				}
+				for k, vals := range parsed.Query() {
+					if len(vals) == 0 {
+						continue
+					}
+					v := vals[0]
+					switch strings.ToLower(k) {
+					case "database", "databasename":
+						database = v
+					case "user", "user id", "uid":
+						user = v
+					case "password", "pwd":
+						password = v
+					case "encrypt":
+						encrypt = v
+					case "trustservercertificate":
+						trust = v
+					default:
+						extra.Set(k, v)
+					}
+				}
+			} else {
+				h, p := dsnSplitHostPort(leading, ':', ',')
+				if h != "" {
+					host = h
+				}
+				if p != "" {
+					port = p
+				}
+			}
+		}
+	}
+
+	for i := kvStart; i < len(parts); i++ {
+		part := strings.TrimSpace(parts[i])
+		if part == "" {
+			continue
+		}
+		eq := strings.IndexByte(part, '=')
+		if eq < 0 {
+			continue
+		}
+		rawKey := strings.TrimSpace(part[:eq])
+		key := strings.ToLower(rawKey)
+		val := strings.TrimSpace(part[eq+1:])
+		switch key {
+		case "server", "data source", "host", "address":
+			h, p := dsnSplitHostPort(val, ',', ':')
+			if h != "" {
+				host = h
+			}
+			if p != "" {
+				port = p
+			}
+		case "port":
+			if val != "" {
+				port = val
+			}
+		case "database", "databasename", "initial catalog":
+			database = val
+		case "user", "user id", "uid":
+			user = val
+		case "password", "pwd":
+			password = val
+		case "encrypt":
+			encrypt = val
+		case "trustservercertificate":
+			trust = val
+		default:
+			if rawKey != "" && val != "" {
+				extra.Set(rawKey, val)
+			}
+		}
+	}
+
+	if host == "" {
+		return trimmed
+	}
+
+	encNorm := dsnNormalizeMssqlEncrypt(encrypt)
+	trustNorm := dsnNormalizeMssqlBool(trust, "true")
+
+	u := &url.URL{
+		Scheme: "sqlserver",
+		Host:   dsnJoinHostPort(host, port),
+	}
+	if user != "" {
+		u.User = url.UserPassword(user, password)
+	}
+	if database != "" {
+		extra.Set("database", database)
+	}
+	extra.Set("encrypt", encNorm)
+	extra.Set("TrustServerCertificate", trustNorm)
+	u.RawQuery = extra.Encode()
+	return u.String()
+}
+
+func dsnIsLeadingUriAuthority(part string) bool {
+	eq := strings.IndexByte(part, '=')
+	if eq < 0 {
+		return true
+	}
+	for _, sep := range []byte{'?', '/', '@'} {
+		if idx := strings.IndexByte(part, sep); idx >= 0 && idx < eq {
+			return true
+		}
+	}
+	return false
+}
+
+func dsnSplitHostPort(raw string, sepA, sepB byte) (string, string) {
+	idxA := strings.LastIndexByte(raw, sepA)
+	idxB := strings.LastIndexByte(raw, sepB)
+	sep := idxA
+	if idxB > sep {
+		sep = idxB
+	}
+	if sep > 0 && dsnIsDigits(raw[sep+1:]) {
+		return strings.TrimSpace(raw[:sep]), strings.TrimSpace(raw[sep+1:])
+	}
+	return strings.TrimSpace(raw), ""
+}
+
+func dsnJoinHostPort(host, port string) string {
+	if port != "" {
+		return net.JoinHostPort(host, port)
+	}
+	return host
+}
+
+func dsnIsDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func dsnNormalizeMssqlEncrypt(val string) string {
+	switch strings.ToLower(strings.TrimSpace(val)) {
+	case "false", "no", "disable":
+		return "disable"
+	case "true", "yes", "":
+		return "true"
+	default:
+		return strings.TrimSpace(val)
+	}
+}
+
+func dsnNormalizeMssqlBool(val, def string) string {
+	switch strings.ToLower(strings.TrimSpace(val)) {
+	case "true", "yes":
+		return "true"
+	case "false", "no":
+		return "false"
+	case "":
+		return def
+	default:
+		return strings.TrimSpace(val)
+	}
 }
 
 // Pointer helpers

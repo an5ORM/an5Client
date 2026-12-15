@@ -3,9 +3,16 @@ package runtime_test
 import (
 	an5 "an5client"
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"errors"
+	"fmt"
+	_ "github.com/jackc/pgx/v5/stdlib"
+	_ "github.com/microsoft/go-mssqldb"
 	_ "modernc.org/sqlite"
+	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -295,5 +302,288 @@ func TestGeneratedClientIncludeValidationAndFindUniqueSelect(t *testing.T) {
 	}
 	if _, err := client.User.FindMany(ctx, &an5.UserFindManyArgs{Include: "bogus"}); err == nil {
 		t.Fatalf("expected error for invalid Include payload type")
+	}
+}
+
+func TestGeneratedClientDsnNormalization(t *testing.T) {
+	if got := an5.NormalizeSqliteDsn("sqlite:///:memory:"); got != ":memory:" {
+		t.Fatalf("NormalizeSqliteDsn(sqlite:///:memory:) = %q", got)
+	}
+	if got := an5.NormalizePostgresDsn("postgresql://alice:s%40cret@db.internal:5433/app?sslmode=require"); got != "postgres://alice:s%40cret@db.internal:5433/app?sslmode=require" {
+		t.Fatalf("NormalizePostgresDsn = %q", got)
+	}
+	gotMssql, dialect := an5.NormalizeDsn("sqlserver://localhost:1433;database=tempdb;user=sa;password=An5_ci_Passw0rd!;encrypt=false;trustServerCertificate=true")
+	if dialect != an5.DialectMssql {
+		t.Fatalf("NormalizeDsn dialect = %v, want mssql", dialect)
+	}
+	wantMssql := "sqlserver://sa:An5_ci_Passw0rd%21@localhost:1433?TrustServerCertificate=true&database=tempdb&encrypt=disable"
+	if gotMssql != wantMssql {
+		t.Fatalf("NormalizeMssqlDsn = %q, want %q", gotMssql, wantMssql)
+	}
+	if got := an5.NormalizeMssqlDsn("mssql://sa:p%40ss@sql.internal:1435/app?encrypt=false"); got != "sqlserver://sa:p%40ss@sql.internal:1435?TrustServerCertificate=true&database=app&encrypt=disable" {
+		t.Fatalf("NormalizeMssqlDsn RFC = %q", got)
+	}
+}
+
+func liveRandomHex(n int) string {
+	b := make([]byte, n)
+	if _, err := rand.Read(b); err != nil {
+		return "fallback01"
+	}
+	return hex.EncodeToString(b)
+}
+
+func liveIntVal(v interface{}) int64 {
+	switch x := v.(type) {
+	case int64:
+		return x
+	case int32:
+		return int64(x)
+	case int:
+		return int64(x)
+	case float64:
+		return int64(x)
+	case []byte:
+		var out int64
+		_, _ = fmt.Sscanf(string(x), "%d", &out)
+		return out
+	case string:
+		var out int64
+		_, _ = fmt.Sscanf(x, "%d", &out)
+		return out
+	default:
+		return 0
+	}
+}
+
+func TestGeneratedClientLiveDatabases(t *testing.T) {
+	requireLive := os.Getenv("REQUIRE_LIVE_DB") == "1"
+	pgUrl := strings.TrimSpace(os.Getenv("POSTGRES_DATABASE_URL"))
+	mssqlUrl := strings.TrimSpace(os.Getenv("MSSQL_DATABASE_URL"))
+
+	if pgUrl == "" && mssqlUrl == "" && !requireLive {
+		t.Skip("POSTGRES_DATABASE_URL / MSSQL_DATABASE_URL not set")
+	}
+
+	if pgUrl != "" {
+		t.Run("PostgreSQL", func(t *testing.T) {
+			runLiveClientSuite(t, "PostgreSQL", pgUrl, an5.DialectPostgres, "pgx")
+		})
+	} else if requireLive {
+		t.Fatal("POSTGRES_DATABASE_URL is required when REQUIRE_LIVE_DB=1")
+	}
+
+	if mssqlUrl != "" {
+		t.Run("SQLServer", func(t *testing.T) {
+			runLiveClientSuite(t, "SQL Server", mssqlUrl, an5.DialectMssql, "sqlserver")
+		})
+	} else if requireLive {
+		t.Fatal("MSSQL_DATABASE_URL is required when REQUIRE_LIVE_DB=1")
+	}
+}
+
+func runLiveClientSuite(t *testing.T, label, connStr string, expectedDialect an5.Dialect, driverName string) {
+	t.Helper()
+	ctx := context.Background()
+
+	dsn, dialect := an5.NormalizeDsn(connStr)
+	if dialect != expectedDialect {
+		t.Fatalf("%s: NormalizeDsn dialect=%v, want %v", label, dialect, expectedDialect)
+	}
+
+	db, err := sql.Open(driverName, dsn)
+	if err != nil {
+		t.Fatalf("%s: sql.Open(%s): %v", label, driverName, err)
+	}
+	defer db.Close()
+	if err := db.PingContext(ctx); err != nil {
+		t.Fatalf("%s: PingContext: %v", label, err)
+	}
+
+	suffix := liveRandomHex(6)
+	usersTbl := "an5_go_cli_users_" + suffix
+	ordersTbl := "an5_go_cli_orders_" + suffix
+	activeView := "an5_go_cli_active_" + suffix
+
+	q := func(ident string) string {
+		if dialect == an5.DialectMssql {
+			return "[" + strings.ReplaceAll(ident, "]", "]]") + "]"
+		}
+		return `"` + strings.ReplaceAll(ident, `"`, `""`) + `"`
+	}
+	qUsers, qOrders, qView := q(usersTbl), q(ordersTbl), q(activeView)
+
+	prevUsers := an5.ModelToTable["User"]
+	prevOrders := an5.ModelToTable["Order"]
+	an5.ModelToTable["User"] = usersTbl
+	an5.ModelToTable["Order"] = ordersTbl
+
+	t.Cleanup(func() {
+		an5.ModelToTable["User"] = prevUsers
+		an5.ModelToTable["Order"] = prevOrders
+		if dialect == an5.DialectMssql {
+			_, _ = db.ExecContext(ctx, fmt.Sprintf("IF OBJECT_ID('%s', 'V') IS NOT NULL DROP VIEW %s", activeView, qView))
+			_, _ = db.ExecContext(ctx, fmt.Sprintf("IF OBJECT_ID('%s', 'U') IS NOT NULL DROP TABLE %s", ordersTbl, qOrders))
+			_, _ = db.ExecContext(ctx, fmt.Sprintf("IF OBJECT_ID('%s', 'U') IS NOT NULL DROP TABLE %s", usersTbl, qUsers))
+		} else {
+			_, _ = db.ExecContext(ctx, "DROP VIEW IF EXISTS "+qView)
+			_, _ = db.ExecContext(ctx, "DROP TABLE IF EXISTS "+qOrders)
+			_, _ = db.ExecContext(ctx, "DROP TABLE IF EXISTS "+qUsers)
+		}
+	})
+
+	strCol, dtCol, dtDefault := "TEXT", "TIMESTAMP", "CURRENT_TIMESTAMP"
+	if dialect == an5.DialectMssql {
+		strCol, dtCol, dtDefault = "NVARCHAR(255)", "DATETIME2", "GETUTCDATE()"
+	}
+	if _, err := db.ExecContext(ctx, fmt.Sprintf(
+		"CREATE TABLE %s (%s %s PRIMARY KEY, %s %s NOT NULL UNIQUE, %s %s, %s %s NOT NULL DEFAULT %s)",
+		qUsers, q("id"), strCol, q("email"), strCol, q("name"), strCol, q("created_at"), dtCol, dtDefault,
+	)); err != nil {
+		t.Fatalf("%s create users: %v", label, err)
+	}
+	if _, err := db.ExecContext(ctx, fmt.Sprintf(
+		"CREATE TABLE %s (%s %s PRIMARY KEY, %s %s NOT NULL, %s INT NOT NULL, %s %s NOT NULL DEFAULT %s)",
+		qOrders, q("id"), strCol, q("user_id"), strCol, q("total"), q("created_at"), dtCol, dtDefault,
+	)); err != nil {
+		t.Fatalf("%s create orders: %v", label, err)
+	}
+	if _, err := db.ExecContext(ctx, fmt.Sprintf(
+		"CREATE VIEW %s AS SELECT %s, %s, %s, %s FROM %s WHERE %s IS NOT NULL",
+		qView, q("id"), q("email"), q("name"), q("created_at"), qUsers, q("name"),
+	)); err != nil {
+		t.Fatalf("%s create view: %v", label, err)
+	}
+
+	client := an5.NewAn5DbContextWithConnStr(db, connStr)
+	client.User.TableName = usersTbl
+	client.Users.TableName = usersTbl
+	client.Order.TableName = ordersTbl
+	client.Orders.TableName = ordersTbl
+
+	if _, err := client.User.Create(ctx, &an5.User{
+		Id:        "u1",
+		Email:     "alice@example.com",
+		Name:      an5.StringPtr("Alice"),
+		CreatedAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+	}); err != nil {
+		t.Fatalf("%s Create user: %v", label, err)
+	}
+	if _, err := client.User.CreateMany(ctx, []*an5.User{
+		{Id: "u2", Email: "bob@example.com", Name: an5.StringPtr("Bob"), CreatedAt: time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)},
+		{Id: "u3", Email: "carol@example.com", CreatedAt: time.Date(2026, 1, 3, 0, 0, 0, 0, time.UTC)},
+	}); err != nil {
+		t.Fatalf("%s CreateMany users: %v", label, err)
+	}
+	if cnt, err := client.User.Count(ctx, nil); err != nil || cnt != 3 {
+		t.Fatalf("%s Count=%d err=%v, want 3", label, cnt, err)
+	}
+
+	ciUsers, err := client.User.FindMany(ctx, &an5.UserFindManyArgs{
+		Where: &an5.UserWhereInput{
+			Name: &an5.StringFilter{Contains: an5.StringPtr("ALI"), Mode: "insensitive"},
+		},
+	})
+	if err != nil || len(ciUsers) != 1 || ciUsers[0].Id != "u1" {
+		t.Fatalf("%s insensitive FindMany=%+v err=%v", label, ciUsers, err)
+	}
+
+	if _, err := client.User.Update(ctx, &an5.User{Id: "u2", Name: an5.StringPtr("Robert")}); err != nil {
+		t.Fatalf("%s Update user: %v", label, err)
+	}
+	bob, err := client.User.FindUnique(ctx, &an5.UserFindUniqueArgs{
+		Where: &an5.UserWhereInput{Id: &an5.StringFilter{Equals: an5.StringPtr("u2")}},
+	})
+	if err != nil || bob == nil || bob.Name == nil || *bob.Name != "Robert" || bob.Email != "bob@example.com" {
+		t.Fatalf("%s FindUnique after Update=%+v err=%v", label, bob, err)
+	}
+
+	viewClient := an5.NewViewClient[an5.User](db, activeView, dialect)
+	viewRows, err := viewClient.FindMany(ctx, nil)
+	if err != nil || len(viewRows) != 2 {
+		t.Fatalf("%s ViewClient FindMany len=%d err=%v, want 2", label, len(viewRows), err)
+	}
+
+	if _, err := client.Order.CreateMany(ctx, []*an5.Order{
+		{Id: "o1", UserId: "u1", Total: 60, CreatedAt: time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)},
+		{Id: "o2", UserId: "u1", Total: 90, CreatedAt: time.Date(2026, 2, 2, 0, 0, 0, 0, time.UTC)},
+		{Id: "o3", UserId: "u2", Total: 40, CreatedAt: time.Date(2026, 2, 3, 0, 0, 0, 0, time.UTC)},
+		{Id: "o4", UserId: "u3", Total: 200, CreatedAt: time.Date(2026, 2, 4, 0, 0, 0, 0, time.UTC)},
+	}); err != nil {
+		t.Fatalf("%s CreateMany orders: %v", label, err)
+	}
+
+	agg, err := client.Order.Aggregate(ctx, an5.AggregateArgs{Count: true, Sum: []string{"total"}})
+	if err != nil || liveIntVal(agg["_count"]) != 4 || liveIntVal(agg["_sum_total"]) != 390 {
+		t.Fatalf("%s Aggregate=%#v err=%v", label, agg, err)
+	}
+
+	grouped, err := client.Order.GroupBy(ctx, &an5.OrderGroupByArgs{
+		By: []string{"user_id"},
+		Having: &an5.OrderAggregateHavingInput{
+			OR: []an5.OrderAggregateHavingInput{
+				{
+					Count: &an5.OrderCountAggregateFilter{All: &an5.IntFilter{Gte: an5.IntPtr(2)}},
+					Sum:   &an5.OrderNumericAggregateFilter{Total: &an5.NumberFilter{Gte: an5.Float64Ptr(150)}},
+				},
+				{
+					UserId: &an5.StringFilter{Equals: an5.StringPtr("u3")},
+				},
+			},
+		},
+		Count:   []string{"_all", "created_at"},
+		Sum:     []string{"total"},
+		OrderBy: &an5.OrderOrderByInput{UserId: an5.SortOrderPtr(an5.SortOrderAsc)},
+	})
+	if err != nil || len(grouped) != 2 || fmt.Sprintf("%v", grouped[0]["user_id"]) != "u1" || liveIntVal(grouped[0]["_sum_total"]) != 150 {
+		t.Fatalf("%s GroupBy=%#v err=%v", label, grouped, err)
+	}
+
+	paged, err := client.Order.GroupBy(ctx, &an5.OrderGroupByArgs{
+		By:      []string{"user_id"},
+		OrderBy: &an5.OrderOrderByInput{UserId: an5.SortOrderPtr(an5.SortOrderAsc)},
+		Skip:    an5.IntPtr(1),
+	})
+	if err != nil || len(paged) != 2 || fmt.Sprintf("%v", paged[0]["user_id"]) != "u2" {
+		t.Fatalf("%s GroupBy Skip=%#v err=%v", label, paged, err)
+	}
+
+	ph := func(n int) string {
+		if dialect == an5.DialectPostgres {
+			return fmt.Sprintf("$%d", n)
+		}
+		return "?"
+	}
+	txInsert := fmt.Sprintf("INSERT INTO %s (%s, %s, %s) VALUES (%s, %s, %s)", qUsers, q("id"), q("email"), q("name"), ph(1), ph(2), ph(3))
+	if err := client.User.Transaction(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, txInsert, "u_tx_ok", "tx@example.com", "TxUser")
+		return err
+	}); err != nil {
+		t.Fatalf("%s tx commit: %v", label, err)
+	}
+	if cnt, err := client.User.Count(ctx, nil); err != nil || cnt != 4 {
+		t.Fatalf("%s count after tx commit=%d err=%v", label, cnt, err)
+	}
+
+	if err := client.User.Transaction(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, fmt.Sprintf("DELETE FROM %s WHERE %s = %s", qUsers, q("id"), ph(1)), "u_tx_ok"); err != nil {
+			return err
+		}
+		return errors.New("force rollback")
+	}); err == nil {
+		t.Fatalf("%s expected rollback error", label)
+	}
+	if cnt, err := client.User.Count(ctx, nil); err != nil || cnt != 4 {
+		t.Fatalf("%s count after tx rollback=%d err=%v", label, cnt, err)
+	}
+
+	if deleted, err := client.Order.DeleteMany(ctx, nil); err != nil || deleted != 4 {
+		t.Fatalf("%s DeleteMany orders=%d err=%v", label, deleted, err)
+	}
+	if ok, err := client.User.Delete(ctx, "u_tx_ok"); err != nil || !ok {
+		t.Fatalf("%s Delete user ok=%v err=%v", label, ok, err)
+	}
+	if deleted, err := client.User.DeleteMany(ctx, nil); err != nil || deleted != 3 {
+		t.Fatalf("%s DeleteMany users=%d err=%v", label, deleted, err)
 	}
 }
