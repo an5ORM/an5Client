@@ -4,20 +4,25 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import an5.adapters.An5Aggregate;
 import an5.adapters.An5Query;
+import an5.adapters.base.Dialect;
+import an5.adapters.base.Metadata;
 import an5.client.An5DbContext;
+import an5.client.An5Metadata;
 import an5.client.An5OrmTypes;
 import an5.client.Order;
 import an5.client.User;
 
 /**
- * Runtime SQLite integration test for the generated Java client in {@code an5Client/java}.
+ * Runtime SQLite and live PostgreSQL / SQL Server integration test for the generated Java client in
+ * {@code an5Client/java}.
  *
  * <p>Exercises the generated {@link An5DbContext}, {@code ModelClient}, {@code An5OrmTypes},
- * {@code An5Metadata} (`dbo.` table stripping on SQLite), transactions, aggregates,
- * {@code groupBy} + {@code HAVING}, and strict query validation against an in-memory SQLite DB.
+ * {@code An5Metadata}, transactions, aggregates, {@code groupBy} + {@code HAVING}, and strict
+ * query validation.
  */
 public final class An5ClientSqliteRuntime {
 
@@ -57,6 +62,45 @@ public final class An5ClientSqliteRuntime {
   }
 
   public static void main(String[] args) throws Exception {
+    boolean liveOnly = false;
+    if (args != null) {
+      for (String arg : args) {
+        if ("--live-only".equals(arg)) {
+          liveOnly = true;
+        }
+      }
+    }
+
+    if (!liveOnly) {
+      runSqliteSuite();
+    }
+
+    boolean requireLive = "1".equals(System.getenv("REQUIRE_LIVE_DB"));
+    String pgUrl = System.getenv("POSTGRES_DATABASE_URL");
+    String mssqlUrl = System.getenv("MSSQL_DATABASE_URL");
+
+    if (pgUrl != null && !pgUrl.trim().isEmpty()) {
+      runLiveClientSuite("PostgreSQL", pgUrl.trim(), Dialect.POSTGRES);
+    } else if (requireLive) {
+      System.err.println("FAIL: POSTGRES_DATABASE_URL is required when REQUIRE_LIVE_DB=1");
+      failures++;
+    }
+
+    if (mssqlUrl != null && !mssqlUrl.trim().isEmpty()) {
+      runLiveClientSuite("SQL Server", mssqlUrl.trim(), Dialect.MSSQL);
+    } else if (requireLive) {
+      System.err.println("FAIL: MSSQL_DATABASE_URL is required when REQUIRE_LIVE_DB=1");
+      failures++;
+    }
+
+    if (failures > 0) {
+      System.err.println("An5ClientSqliteRuntime failed with " + failures + " failure(s).");
+      System.exit(1);
+    }
+    System.out.println("an5Client Java " + (liveOnly ? "live DB" : "SQLite") + " runtime tests passed");
+  }
+
+  private static void runSqliteSuite() {
     try (An5DbContext db = new An5DbContext("sqlite::memory:")) {
       db.executeRaw(
           "CREATE TABLE users ("
@@ -218,11 +262,215 @@ public final class An5ClientSqliteRuntime {
     } catch (SQLException e) {
       throw new RuntimeException(e);
     }
+  }
 
-    if (failures > 0) {
-      System.err.println("An5ClientSqliteRuntime failed with " + failures + " failure(s).");
-      System.exit(1);
+  private static void runLiveClientSuite(String label, String connectionString, Dialect dialect)
+      throws Exception {
+    String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+    String usersTbl = "an5_java_cli_users_" + suffix;
+    String ordersTbl = "an5_java_cli_orders_" + suffix;
+    String activeView = "an5_java_cli_active_" + suffix;
+
+    String qUsers = dialect.quoteIdentifier(usersTbl);
+    String qOrders = dialect.quoteIdentifier(ordersTbl);
+    String qView = dialect.quoteIdentifier(activeView);
+    String qId = dialect.quoteIdentifier("id");
+    String qEmail = dialect.quoteIdentifier("email");
+    String qName = dialect.quoteIdentifier("name");
+    String qCreatedAt = dialect.quoteIdentifier("createdAt");
+    String qUserId = dialect.quoteIdentifier("userId");
+    String qTotal = dialect.quoteIdentifier("total");
+
+    String strCol = dialect == Dialect.MSSQL ? "NVARCHAR(255)" : "TEXT";
+    String dtCol = dialect == Dialect.MSSQL ? "DATETIME2" : "TIMESTAMP";
+    String dtDefault = dialect == Dialect.MSSQL ? "GETUTCDATE()" : "CURRENT_TIMESTAMP";
+
+    try (An5DbContext db = new An5DbContext(connectionString)) {
+      checkEquals("live " + label + " dialect", Dialect.detect(connectionString), dialect);
+
+      Map<String, String> liveTables = new LinkedHashMap<String, String>(An5Metadata.MODEL_TO_TABLE);
+      liveTables.put("User", usersTbl);
+      liveTables.put("Order", ordersTbl);
+      Map<String, Object> overrideMeta = new LinkedHashMap<String, Object>();
+      overrideMeta.put("modelToTable", liveTables);
+      overrideMeta.put("modelFields", An5Metadata.MODEL_FIELDS);
+      overrideMeta.put("relationMap", An5Metadata.RELATION_MAP);
+      Metadata.setAdapterMetadata(overrideMeta);
+
+      try {
+        db.executeRaw(
+            "CREATE TABLE "
+                + qUsers
+                + " ("
+                + qId
+                + " "
+                + strCol
+                + " PRIMARY KEY, "
+                + qEmail
+                + " "
+                + strCol
+                + " NOT NULL UNIQUE, "
+                + qName
+                + " "
+                + strCol
+                + ", "
+                + qCreatedAt
+                + " "
+                + dtCol
+                + " NOT NULL DEFAULT "
+                + dtDefault
+                + ")");
+        db.executeRaw(
+            "CREATE TABLE "
+                + qOrders
+                + " ("
+                + qId
+                + " "
+                + strCol
+                + " PRIMARY KEY, "
+                + qUserId
+                + " "
+                + strCol
+                + " NOT NULL, "
+                + qTotal
+                + " INT NOT NULL, "
+                + qCreatedAt
+                + " "
+                + dtCol
+                + ")");
+        db.executeRaw(
+            "CREATE VIEW "
+                + qView
+                + " AS SELECT "
+                + qId
+                + ", "
+                + qEmail
+                + ", "
+                + qName
+                + " FROM "
+                + qUsers
+                + " WHERE "
+                + qName
+                + " IS NOT NULL");
+
+        User alice = db.getUser().create(new User().withId("u1").withEmail("alice@example.com").withName("Alice"));
+        check("live " + label + " create returns user", alice != null && "alice@example.com".equals(alice.getEmail()));
+
+        int batchCreated = db.getUser().createMany(
+            Arrays.asList(
+                new User().withId("u2").withEmail("bob@example.com").withName("Bob"),
+                new User().withId("u3").withEmail("carol@example.com")));
+        checkEquals("live " + label + " createMany count", batchCreated, 2);
+        checkEquals("live " + label + " count()", db.getUser().count(), 3L);
+
+        An5OrmTypes.UserWhere ciWhere = new An5OrmTypes.UserWhere();
+        ciWhere.Name = An5OrmTypes.StringFilter.has("ALI").insensitive();
+        List<User> ciMatches = db.getUser().findMany(ciWhere.toMap());
+        checkEquals("live " + label + " insensitive count", ciMatches.size(), 1);
+        checkEquals("live " + label + " insensitive email", ciMatches.get(0).getEmail(), "alice@example.com");
+
+        User updatedBob = db.getUser().update(
+            Collections.singletonMap("id", "u2"),
+            new User().withName("Robert"));
+        checkEquals("live " + label + " update preserves email", updatedBob.getEmail(), "bob@example.com");
+        checkEquals("live " + label + " update changes name", updatedBob.getName(), "Robert");
+
+        User upsertedNew = db.getUser().upsert(
+            Collections.singletonMap("id", "u4"),
+            new User().withId("u4").withEmail("dave@example.com").withName("Dave"),
+            new User().withName("Dave Updated"));
+        checkEquals("live " + label + " upsert inserts row", upsertedNew.getEmail(), "dave@example.com");
+
+        List<Map<String, Object>> activeViewRows = db.view(activeView).findMany();
+        checkEquals("live " + label + " view skips null name", activeViewRows.size(), 3);
+
+        db.getOrder().createMany(Arrays.asList(
+            new Order().withId("o1").withUserId("u1").withTotal(60).withCreatedAt(java.time.LocalDateTime.of(2026, 1, 1, 0, 0)),
+            new Order().withId("o2").withUserId("u1").withTotal(90),
+            new Order().withId("o3").withUserId("u2").withTotal(40).withCreatedAt(java.time.LocalDateTime.of(2026, 1, 2, 0, 0)),
+            new Order().withId("o4").withUserId("u3").withTotal(200).withCreatedAt(java.time.LocalDateTime.of(2026, 1, 3, 0, 0))));
+
+        Map<String, Object> agg = db.getOrder().aggregate(
+            new An5Aggregate().count().sum("total").min("total").max("total"));
+        checkEquals("live " + label + " aggregate _count", ((Number) agg.get("_count")).intValue(), 4);
+        checkEquals("live " + label + " aggregate _sum_total", ((Number) agg.get("_sum_total")).intValue(), 390);
+
+        An5OrmTypes.OrderAggregateHaving highCountOrSum = new An5OrmTypes.OrderAggregateHaving();
+        highCountOrSum._count = new An5OrmTypes.OrderCountAggregateFilter();
+        highCountOrSum._count._all = An5OrmTypes.NumberFilter.atLeast(2);
+        highCountOrSum._sum = new An5OrmTypes.OrderNumericAggregateFilter();
+        highCountOrSum._sum.Total = An5OrmTypes.NumberFilter.atLeast(150);
+
+        An5OrmTypes.OrderAggregateHaving byU3 = new An5OrmTypes.OrderAggregateHaving();
+        byU3.UserId = An5OrmTypes.StringFilter.is("u3");
+
+        An5OrmTypes.OrderAggregateHaving having = new An5OrmTypes.OrderAggregateHaving()
+            .or(highCountOrSum, byU3);
+
+        List<Map<String, Object>> grouped = db.getOrder().groupBy(
+            new An5OrmTypes.OrderGroupBy()
+                .by("userId")
+                .having(having)
+                .orderBy(new An5OrmTypes.OrderOrderBy().by("userId"))
+                .count("_all", "createdAt")
+                .sum("total"));
+        checkEquals("live " + label + " groupBy having rows", grouped.size(), 2);
+        checkEquals("live " + label + " groupBy row 0 userId", grouped.get(0).get("userId"), "u1");
+        checkEquals("live " + label + " groupBy row 0 _sum_total", ((Number) grouped.get(0).get("_sum_total")).intValue(), 150);
+
+        List<Map<String, Object>> pagedGroups = db.getOrder().groupBy(
+            new An5OrmTypes.OrderGroupBy()
+                .by("userId")
+                .orderBy("userId", "asc")
+                .skip(1));
+        checkEquals("live " + label + " groupBy skip(1) count", pagedGroups.size(), 2);
+
+        // Transaction commit and rollback on the same live connection.
+        db.transaction(tx -> {
+          Map<String, Object> txUser = new LinkedHashMap<String, Object>();
+          txUser.put("id", "u5");
+          txUser.put("email", "tx-commit@example.com");
+          txUser.put("name", "TxCommit");
+          tx.table("User").create(txUser);
+          return null;
+        });
+        checkEquals("live " + label + " transaction commit count", db.getUser().count(), 5L);
+
+        try {
+          db.transaction(tx -> {
+            tx.table("User").delete(Collections.singletonMap("id", "u5"));
+            throw new RuntimeException("force rollback");
+          });
+          check("live " + label + " transaction rollback should throw", false);
+        } catch (RuntimeException expected) {
+          check("live " + label + " transaction rollback message", "force rollback".equals(expected.getMessage()));
+        }
+        checkEquals("live " + label + " u5 remains after rollback", db.getUser().count(Collections.singletonMap("id", "u5")), 1L);
+
+        checkEquals("live " + label + " deleteMany orders", db.getOrder().deleteMany(), 4);
+        User deleted = db.getUser().delete(Collections.singletonMap("id", "u5"));
+        checkEquals("live " + label + " delete returns removed user", deleted.getId(), "u5");
+        checkEquals("live " + label + " deleteMany users", db.getUser().deleteMany(), 4);
+      } finally {
+        String dropView = dialect == Dialect.MSSQL
+            ? "IF OBJECT_ID('" + activeView + "', 'V') IS NOT NULL DROP VIEW " + qView
+            : "DROP VIEW IF EXISTS " + qView;
+        try {
+          db.executeRaw(dropView);
+        } catch (Exception ignored) {
+        }
+        for (String tbl : new String[] {ordersTbl, usersTbl}) {
+          String qt = dialect.quoteIdentifier(tbl);
+          String dropTbl = dialect == Dialect.MSSQL
+              ? "IF OBJECT_ID('" + tbl + "', 'U') IS NOT NULL DROP TABLE " + qt
+              : "DROP TABLE IF EXISTS " + qt;
+          try {
+            db.executeRaw(dropTbl);
+          } catch (Exception ignored) {
+          }
+        }
+        An5Metadata.register();
+      }
     }
-    System.out.println("an5Client Java SQLite runtime tests passed");
   }
 }

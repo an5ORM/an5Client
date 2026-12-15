@@ -59,7 +59,8 @@
     "test:integration:live:dotnet": "node test/dotnet-sqlite-smoke.js --live-only",
     "test:go": "cd golang && go test ./... && cd ../test/golang-runtime && go test -mod=mod ./...",
     "test:rust": "node test/rust-compile-check.js",
-    "test:java": "node test/client-compile-check.js"
+    "test:java": "node test/client-compile-check.js",
+    "test:integration:live:java": "node test/client-compile-check.js --live-only"
   },
   "dependencies": {
     "@an5/orm": "^1.0.8"

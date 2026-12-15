@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- **Live PostgreSQL & SQL Server compiled Java client integration (`test:integration:live:java`)** — extended `test/java/An5ClientSqliteRuntime.java` and `test/client-compile-check.js` (`--live-only` + `POSTGRES_DATABASE_URL` / `MSSQL_DATABASE_URL` with `pgjdbc` / `mssql-jdbc`) to verify compiled Java `An5DbContext` execution (raw `postgres://` / `sqlserver://` URIs, CRUD, `StringFilter.insensitive()`, `aggregate`, `OrderGroupBy` + `HAVING`, `view()` reads, and `transaction()` commit/rollback) against live PostgreSQL and SQL Server instances in CI.
 - **Regenerated `.NET` client (`dotnet/An5DbContext.cs`) with URI connection normalization and quoted PostgreSQL/MSSQL CRUD** — accepts `postgres://`/`postgresql://` and `sqlserver://`/`mssql://` URIs directly in `An5DbContext` (`An5Provider.NormalizePostgres` / `An5Provider.NormalizeMssql`) and quotes table and resolved column identifiers consistently across `FindMany`, `FindFirst`, `FindUnique`, `Create`, `Update`, `Delete`, `Count`, `UpdateMany`, `DeleteMany`, `Aggregate`, and `GroupBy`.
 - **Live PostgreSQL & SQL Server compiled `.NET` client integration (`test:integration:live:dotnet`)** — extended `test/dotnet/Program.cs` and `test/dotnet-sqlite-smoke.js` (`--live-only` + `POSTGRES_DATABASE_URL` / `MSSQL_DATABASE_URL`) to verify compiled `.NET` CRUD, case-insensitive `StringFilter` (`Contains`/`In`), `GroupBy` + `Having`, `Skip`-only pagination, and transaction commit/rollback against live PostgreSQL and SQL Server instances in CI.
 
