@@ -55,6 +55,7 @@
     "test": "npm run build && node test/smoke.test.js",
     "test:package:smoke": "node test/package-smoke.js",
     "test:python": "node test/python-tests.js",
+    "test:integration:live:python": "node test/python-tests.js --live-only",
     "test:dotnet": "node test/dotnet-compile-check.js && node test/dotnet-sqlite-smoke.js",
     "test:integration:live:dotnet": "node test/dotnet-sqlite-smoke.js --live-only",
     "test:go": "cd golang && go test ./... && cd ../test/golang-runtime && go test -mod=mod ./...",
