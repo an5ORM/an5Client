@@ -63,7 +63,8 @@
     "test:rust": "node test/rust-compile-check.js",
     "test:integration:live:rust": "node test/rust-compile-check.js --live-only",
     "test:java": "node test/client-compile-check.js",
-    "test:integration:live:java": "node test/client-compile-check.js --live-only"
+    "test:integration:live:java": "node test/client-compile-check.js --live-only --java-only",
+    "test:integration:live:kotlin": "node test/client-compile-check.js --live-only --kotlin-only"
   },
   "dependencies": {
     "@an5/orm": "^1.0.8"

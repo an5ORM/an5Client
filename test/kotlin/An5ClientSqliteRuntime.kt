@@ -1,14 +1,18 @@
 package an5.client.test
 
+import an5.adapters.Dialect
 import an5.adapters.Sort
+import an5.adapters.base.Metadata
 import an5.adapters.eq
 import an5.adapters.notOf
 import an5.adapters.orOf
 import an5.client.An5Db
+import an5.client.An5Metadata
 import an5.client.An5Orm
 import an5.client.Order
 import an5.client.User
 import java.time.LocalDateTime
+import java.util.UUID
 
 /**
  * Runtime SQLite integration test for the generated Kotlin client in `an5Client/kotlin`.
@@ -45,6 +49,26 @@ object An5ClientSqliteRuntime {
 
     @JvmStatic
     fun main(args: Array<String>) {
+        val liveOnly = args.contains("--live-only")
+        if (!liveOnly) {
+            runSqliteSuite()
+        }
+        runLiveDatabases(liveOnly)
+
+        if (failures > 0) {
+            System.err.println("An5ClientSqliteRuntime failed with $failures failure(s).")
+            System.exit(1)
+        }
+        println(
+            if (liveOnly) {
+                "an5Client Kotlin live DB runtime tests passed"
+            } else {
+                "an5Client Kotlin SQLite runtime tests passed"
+            },
+        )
+    }
+
+    private fun runSqliteSuite() {
         An5Db("sqlite::memory:").use { db ->
             db.execute(
                 """
@@ -222,11 +246,177 @@ object An5ClientSqliteRuntime {
             checkEquals("deleteMany clears remaining users", db.user.deleteMany(), 3)
             checkEquals("count after deleteMany", db.user.count(), 0L)
         }
+    }
 
-        if (failures > 0) {
-            System.err.println("An5ClientSqliteRuntime failed with $failures failure(s).")
-            System.exit(1)
+    private fun runLiveDatabases(liveOnly: Boolean) {
+        val pgUrl = System.getenv("POSTGRES_DATABASE_URL")?.trim().orEmpty()
+        val mssqlUrl = System.getenv("MSSQL_DATABASE_URL")?.trim().orEmpty()
+        val requireLive = System.getenv("REQUIRE_LIVE_DB") == "1"
+
+        if (pgUrl.isEmpty() && mssqlUrl.isEmpty()) {
+            if (requireLive || liveOnly) {
+                if (requireLive) {
+                    throw IllegalStateException("REQUIRE_LIVE_DB=1 requires POSTGRES_DATABASE_URL or MSSQL_DATABASE_URL")
+                }
+                println("An5ClientSqliteRuntime: no live database URLs configured, skipping")
+            }
+            return
         }
-        println("an5Client Kotlin SQLite runtime tests passed")
+
+        if (pgUrl.isNotEmpty()) {
+            runLiveClientSuite("PostgreSQL", pgUrl, Dialect.POSTGRES)
+        }
+        if (mssqlUrl.isNotEmpty()) {
+            runLiveClientSuite("SQL Server", mssqlUrl, Dialect.MSSQL)
+        }
+    }
+
+    private fun runLiveClientSuite(label: String, connectionString: String, expectedDialect: Dialect) {
+        val suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 12)
+        val usersTbl = "an5_kt_cli_users_$suffix"
+        val ordersTbl = "an5_kt_cli_orders_$suffix"
+        val activeView = "an5_kt_cli_active_$suffix"
+
+        val strCol = if (expectedDialect == Dialect.MSSQL) "NVARCHAR(255)" else "TEXT"
+        val dtCol = if (expectedDialect == Dialect.MSSQL) "DATETIME2" else "TIMESTAMP"
+        val dtDefault = if (expectedDialect == Dialect.MSSQL) "GETUTCDATE()" else "CURRENT_TIMESTAMP"
+        val q = { name: String ->
+            if (expectedDialect == Dialect.MSSQL) "[$name]" else "\"$name\""
+        }
+
+        An5Db(connectionString).use { db ->
+            checkEquals("live $label dialect", Dialect.detect(connectionString), expectedDialect)
+
+            val liveTables = HashMap(An5Metadata.modelToTable)
+            liveTables["User"] = usersTbl
+            liveTables["Order"] = ordersTbl
+            Metadata.setAdapterMetadata(
+                linkedMapOf<String, Any?>(
+                    "modelToTable" to liveTables,
+                    "modelFields" to An5Metadata.modelFields,
+                    "relationMap" to An5Metadata.relationMap,
+                ),
+            )
+
+            try {
+                db.execute(
+                    "CREATE TABLE ${q(usersTbl)} (${q("id")} $strCol PRIMARY KEY, ${q("email")} $strCol NOT NULL UNIQUE, ${q("name")} $strCol, ${q("createdAt")} $dtCol NOT NULL DEFAULT $dtDefault)",
+                )
+                db.execute(
+                    "CREATE TABLE ${q(ordersTbl)} (${q("id")} $strCol PRIMARY KEY, ${q("userId")} $strCol NOT NULL, ${q("total")} INT NOT NULL, ${q("createdAt")} $dtCol)",
+                )
+                db.execute(
+                    "CREATE VIEW ${q(activeView)} AS SELECT ${q("id")}, ${q("email")}, ${q("name")} FROM ${q(usersTbl)} WHERE ${q("name")} IS NOT NULL",
+                )
+
+                val alice = db.user.create(User(id = "u1", email = "alice@example.com", name = "Alice"))
+                check("live $label create returns user", alice.email == "alice@example.com")
+
+                val batchCreated = db.user.createMany(
+                    listOf(
+                        User(id = "u2", email = "bob@example.com", name = "Bob"),
+                        User(id = "u3", email = "carol@example.com"),
+                    ),
+                )
+                checkEquals("live $label createMany count", batchCreated, 2)
+                checkEquals("live $label count()", db.user.count(), 3L)
+
+                val ciUsers = db.user.findMany(
+                    An5Orm.UserWhere(name = An5Orm.StringFilter.has("ALI").insensitive()).build(),
+                )
+                checkEquals("live $label insensitive count", ciUsers.size, 1)
+                checkEquals("live $label insensitive email", ciUsers[0].email, "alice@example.com")
+
+                val updatedBob = db.user.update(mapOf("id" to "u2"), User(name = "Robert"))
+                checkEquals("live $label update preserves email", updatedBob?.email, "bob@example.com")
+                checkEquals("live $label update sets name", updatedBob?.name, "Robert")
+
+                val upsertedNew = db.user.upsert(
+                    mapOf("id" to "u4"),
+                    User(id = "u4", email = "dave@example.com", name = "Dave"),
+                    User(name = "Dave Updated"),
+                )
+                checkEquals("live $label upsert inserts row", upsertedNew.email, "dave@example.com")
+
+                checkEquals("live $label activeView skips null name", db.view(activeView).findMany().size, 3)
+
+                db.order.createMany(
+                    listOf(
+                        Order(id = "o1", userId = "u1", total = 60, createdAt = LocalDateTime.of(2026, 1, 1, 0, 0)),
+                        Order(id = "o2", userId = "u1", total = 90),
+                        Order(id = "o3", userId = "u2", total = 40, createdAt = LocalDateTime.of(2026, 1, 2, 0, 0)),
+                        Order(id = "o4", userId = "u3", total = 200, createdAt = LocalDateTime.of(2026, 1, 3, 0, 0)),
+                    ),
+                )
+
+                val agg = db.order.aggregate {
+                    count()
+                    sum("total")
+                    min("total")
+                    max("total")
+                }
+                checkEquals("live $label aggregate _count", (agg["_count"] as Number).toInt(), 4)
+                checkEquals("live $label aggregate _sum_total", (agg["_sum_total"] as Number).toInt(), 390)
+
+                val grouped = db.order.groupBy(
+                    An5Orm.OrderGroupBy()
+                        .by("userId")
+                        .having(
+                            An5Orm.OrderAggregateHaving.orOf(
+                                An5Orm.OrderAggregateHaving(
+                                    _count = An5Orm.OrderCountAggregateFilter(_all = An5Orm.NumberFilter.atLeast(2)),
+                                    _sum = An5Orm.OrderNumericAggregateFilter(total = An5Orm.NumberFilter.atLeast(150)),
+                                ),
+                                An5Orm.OrderAggregateHaving(userId = An5Orm.StringFilter.`is`("u3")),
+                            ),
+                        )
+                        .orderBy(An5Orm.OrderOrderBy().asc("userId"))
+                        .count("_all", "createdAt")
+                        .sum("total"),
+                )
+                checkEquals("live $label groupBy having rows", grouped.size, 2)
+                checkEquals("live $label groupBy row 0 userId", grouped[0]["userId"], "u1")
+                checkEquals("live $label groupBy row 0 _sum_total", (grouped[0]["_sum_total"] as Number).toInt(), 150)
+                checkEquals("live $label groupBy row 1 userId", grouped[1]["userId"], "u3")
+
+                val paged = db.order.groupBy(
+                    An5Orm.OrderGroupBy()
+                        .by("userId")
+                        .orderBy("userId", Sort.ASC)
+                        .skip(1),
+                )
+                checkEquals("live $label groupBy skip(1) count", paged.size, 2)
+                checkEquals("live $label groupBy skip(1) first userId", paged[0]["userId"], "u2")
+
+                var rolledBack = false
+                try {
+                    db.transaction { tx ->
+                        tx.table("User").delete(mapOf("id" to "u4"))
+                        throw IllegalStateException("force rollback")
+                    }
+                } catch (_: IllegalStateException) {
+                    rolledBack = true
+                }
+                check("live $label transaction rollback threw", rolledBack)
+                checkEquals("live $label u4 persists after rollback", db.user.count(mapOf("id" to "u4")), 1L)
+
+                db.transaction { tx ->
+                    tx.table("User").create(mapOf("id" to "u5", "email" to "eve@example.com", "name" to "Eve"))
+                }
+                checkEquals("live $label u5 persisted after commit", db.user.count(mapOf("id" to "u5")), 1L)
+
+                checkThrowsIllegalArgument("live $label invalid mode") {
+                    db.user.findMany(
+                        An5Orm.UserWhere(name = An5Orm.StringFilter.`is`("Alice").mode("bogus")).build(),
+                    )
+                }
+
+                println("an5Client live $label Kotlin suite passed")
+            } finally {
+                runCatching { db.execute("DROP VIEW IF EXISTS ${q(activeView)}") }
+                runCatching { db.execute("DROP TABLE IF EXISTS ${q(ordersTbl)}") }
+                runCatching { db.execute("DROP TABLE IF EXISTS ${q(usersTbl)}") }
+            }
+        }
     }
 }

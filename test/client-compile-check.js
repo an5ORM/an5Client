@@ -19,6 +19,10 @@ const adapters = path.join(__dirname, '..', '..', 'an5Adapters');
 const client = path.join(__dirname, '..');
 const libDir = process.env.AN5_JAVA_LIB_DIR || path.join(os.tmpdir(), 'an5-java-libs');
 const liveOnly = process.argv.includes('--live-only');
+const kotlinOnly = process.argv.includes('--kotlin-only');
+const javaOnly = process.argv.includes('--java-only');
+const runJava = !kotlinOnly;
+const runKotlin = !javaOnly;
 const requireLive = process.env.REQUIRE_LIVE_DB === '1';
 const hasLiveUrls = Boolean(process.env.POSTGRES_DATABASE_URL || process.env.MSSQL_DATABASE_URL);
 const driverUrl = 'https://repo1.maven.org/maven2/org/xerial/sqlite-jdbc/3.46.1.3/sqlite-jdbc-3.46.1.3.jar';
@@ -271,39 +275,49 @@ try {
     }
 
     const javaRuntimeTest = path.join(client, 'test', 'java', 'An5ClientSqliteRuntime.java');
-    if (classpathJars.length > 0 && fs.existsSync(javaRuntimeTest)) {
-      const testClasses = path.join(work, 'java-test-classes');
-      fs.mkdirSync(testClasses, { recursive: true });
-      const javaBin = javacTool.endsWith('javac') ? javacTool.replace(/javac$/, 'java') : 'java';
-      execFileSync(javacTool, ['-cp', classes, '-d', testClasses, javaRuntimeTest], { stdio: 'inherit' });
-      execFileSync(
-        javaBin,
-        [
-          '-cp',
-          [testClasses, classes, ...classpathJars].join(path.delimiter),
-          'An5ClientSqliteRuntime',
-          ...(liveOnly ? ['--live-only'] : []),
-        ],
-        { stdio: 'inherit' }
-      );
-    } else if (liveOnly) {
-      if (requireLive) {
-        throw new Error('POSTGRES_DATABASE_URL / MSSQL_DATABASE_URL and JDBC drivers are required when REQUIRE_LIVE_DB=1');
+    if (runJava) {
+      if (classpathJars.length > 0 && fs.existsSync(javaRuntimeTest)) {
+        const testClasses = path.join(work, 'java-test-classes');
+        fs.mkdirSync(testClasses, { recursive: true });
+        const javaBin = javacTool.endsWith('javac') ? javacTool.replace(/javac$/, 'java') : 'java';
+        execFileSync(javacTool, ['-cp', classes, '-d', testClasses, javaRuntimeTest], { stdio: 'inherit' });
+        execFileSync(
+          javaBin,
+          [
+            '-cp',
+            [testClasses, classes, ...classpathJars].join(path.delimiter),
+            'An5ClientSqliteRuntime',
+            ...(liveOnly ? ['--live-only'] : []),
+          ],
+          { stdio: 'inherit' }
+        );
+      } else if (liveOnly) {
+        if (requireLive) {
+          throw new Error('POSTGRES_DATABASE_URL / MSSQL_DATABASE_URL and JDBC drivers are required when REQUIRE_LIVE_DB=1');
+        }
+        console.log('client-compile-check: no live database URLs set, skipping Java live DB runtime tests');
       }
-      console.log('client-compile-check: no live database URLs set, skipping Java live DB runtime tests');
     }
 
-    const kotlinTool = liveOnly ? null : kotlinc();
-    if (!liveOnly) {
-      if (!kotlinTool) {
-        const gradleTool = gradle();
+    const kotlinTool = runKotlin ? kotlinc() : null;
+    if (runKotlin) {
+      if (liveOnly && !hasLiveUrls) {
+        if (requireLive) {
+          throw new Error('POSTGRES_DATABASE_URL / MSSQL_DATABASE_URL are required when REQUIRE_LIVE_DB=1');
+        }
+        console.log('client-compile-check: no live database URLs set, skipping Kotlin live DB runtime tests');
+      } else if (!kotlinTool) {
+        const gradleTool = liveOnly ? null : gradle();
         if (!gradleTool) {
+          if (liveOnly && requireLive) {
+            throw new Error('kotlinc is required for Kotlin live DB runtime tests when REQUIRE_LIVE_DB=1');
+          }
           console.log('client-compile-check: neither kotlinc nor gradle installed, skipping the Kotlin client');
         } else if (runGradleKotlinCheck(gradleTool, javacTool, work, driverJar)) {
           console.log('an5Client Kotlin client compiles clean (via Gradle)');
           ran++;
         }
-      } else {
+      } else if (classpathJars.length > 0 || !liveOnly) {
         const stdlib = path.join(path.dirname(path.dirname(kotlinTool)), 'lib', 'kotlin-stdlib.jar');
         const kotlinClasses = path.join(work, 'kotlin-classes');
         fs.mkdirSync(kotlinClasses, { recursive: true });
@@ -326,14 +340,15 @@ try {
         console.log('an5Client Kotlin client compiles clean');
         ran++;
 
-        if (driverJar && fs.existsSync(stdlib)) {
+        if (classpathJars.length > 0 && fs.existsSync(stdlib)) {
           const javaBin = javacTool.endsWith('javac') ? javacTool.replace(/javac$/, 'java') : 'java';
           execFileSync(
             javaBin,
             [
               '-cp',
-              [kotlinClasses, classes, stdlib, driverJar].join(path.delimiter),
+              [kotlinClasses, classes, stdlib, ...classpathJars].join(path.delimiter),
               'an5.client.test.An5ClientSqliteRuntime',
+              ...(liveOnly ? ['--live-only'] : []),
             ],
             { stdio: 'inherit' }
           );
