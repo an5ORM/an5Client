@@ -1,0 +1,384 @@
+use an5_adapters::{CountArgs, Dialect, FindManyArgs};
+use an5_client::client::An5Client;
+use an5_client::filters::{IntFilter, NumberFilter, SortOrder, StringFilter};
+use an5_client::models::{
+    OrderAggregateArgs, OrderAggregateHavingInput, OrderCountAggregateFilter, OrderGroupByArgs,
+    OrderNumericAggregateFilter, OrderOrderByInput, UserCreateInput, UserFindFirstArgs,
+    UserFindManyArgs, UserFindUniqueArgs, UserUpdateArgs, UserUpdateInput, UserUpsertArgs,
+    UserWhereInput,
+};
+use serde_json::json;
+use std::sync::Once;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+static DRIVER: Once = Once::new();
+
+fn ensure_drivers() {
+    DRIVER.call_once(|| {
+        sqlx::any::install_default_drivers();
+    });
+}
+
+fn live_postgres_url() -> Option<String> {
+    let url = std::env::var("POSTGRES_DATABASE_URL").unwrap_or_default();
+    let trimmed = url.trim().to_string();
+    if trimmed.is_empty() {
+        if std::env::var("REQUIRE_LIVE_DB").as_deref() == Ok("1") {
+            panic!("REQUIRE_LIVE_DB=1 requires POSTGRES_DATABASE_URL to be set");
+        }
+        return None;
+    }
+    Some(trimmed)
+}
+
+#[tokio::test]
+async fn live_postgres_generated_client() {
+    let Some(pg_url) = live_postgres_url() else {
+        eprintln!("live_client(rust): skipping (POSTGRES_DATABASE_URL not set)");
+        return;
+    };
+    ensure_drivers();
+
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let suffix = format!("{}_{}", std::process::id(), nanos % 1_000_000_000);
+    let users_tbl = format!("an5_rc_users_{suffix}");
+    let orders_tbl = format!("an5_rc_orders_{suffix}");
+    let view_tbl = format!("an5_rc_high_orders_{suffix}");
+
+    let client = An5Client::connect(&pg_url)
+        .await
+        .expect("connect An5Client to PostgreSQL")
+        .with_table("User", &users_tbl)
+        .with_table("Order", &orders_tbl);
+    assert_eq!(client.adapter().dialect(), Dialect::Postgres);
+    client
+        .adapter()
+        .add_table_override("HighOrderView", &view_tbl);
+
+    client
+        .adapter()
+        .execute_raw(
+            &format!("CREATE TABLE \"{users_tbl}\" (\"id\" TEXT PRIMARY KEY, \"email\" TEXT UNIQUE NOT NULL, \"name\" TEXT, \"created_at\" TEXT)"),
+            &[],
+        )
+        .await
+        .expect("create users table");
+    client
+        .adapter()
+        .execute_raw(
+            &format!("CREATE TABLE \"{orders_tbl}\" (\"id\" TEXT PRIMARY KEY, \"user_id\" TEXT NOT NULL, \"total\" INTEGER NOT NULL, \"created_at\" TEXT)"),
+            &[],
+        )
+        .await
+        .expect("create orders table");
+    client
+        .adapter()
+        .execute_raw(
+            &format!("CREATE VIEW \"{view_tbl}\" AS SELECT \"id\", \"user_id\", \"total\" FROM \"{orders_tbl}\" WHERE \"total\" >= 100"),
+            &[],
+        )
+        .await
+        .expect("create view");
+
+    // Non-tx create + find_many + mode="insensitive"
+    let user = client
+        .user()
+        .create(&UserCreateInput {
+            email: "LiveRust@Example.com".into(),
+            name: Some("Live Rust".into()),
+            created_at: None,
+        })
+        .await
+        .expect("create user");
+    let uid = user.id.clone().expect("generated id");
+
+    let by_ci = client
+        .user()
+        .find_many(&UserFindManyArgs {
+            where_: Some(UserWhereInput {
+                email: Some(StringFilter {
+                    contains: Some("LIVERUST@".into()),
+                    mode: Some("insensitive".into()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
+            ..Default::default()
+        })
+        .await
+        .expect("find_many insensitive");
+    assert_eq!(by_ci.len(), 1);
+    assert_eq!(by_ci[0].id.as_deref(), Some(uid.as_str()));
+
+    // create_many + update_many + upsert + skip-only pagination
+    let inserted = client
+        .user()
+        .create_many(&[
+            UserCreateInput {
+                email: "batch1@example.com".into(),
+                name: Some("Batch1".into()),
+                created_at: None,
+            },
+            UserCreateInput {
+                email: "batch2@example.com".into(),
+                name: Some("Batch2".into()),
+                created_at: None,
+            },
+        ])
+        .await
+        .expect("create_many users");
+    assert_eq!(inserted, 2);
+
+    let updated = client
+        .user()
+        .update_many(&UserUpdateArgs {
+            where_: Some(UserWhereInput {
+                email: Some(StringFilter {
+                    starts_with: Some("batch".into()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
+            data: UserUpdateInput {
+                name: Some("Batch Updated".into()),
+                ..Default::default()
+            },
+        })
+        .await
+        .expect("update_many users");
+    assert_eq!(updated, 2);
+
+    let upserted = client
+        .user()
+        .upsert(&UserUpsertArgs {
+            where_: Some(UserWhereInput {
+                email: Some(StringFilter {
+                    equals: Some("batch1@example.com".into()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
+            create: UserCreateInput {
+                email: "batch1@example.com".into(),
+                name: Some("Ignored".into()),
+                created_at: None,
+            },
+            update: UserUpdateInput {
+                name: Some("Upserted Batch1".into()),
+                ..Default::default()
+            },
+        })
+        .await
+        .expect("upsert user");
+    assert_eq!(upserted.name.as_deref(), Some("Upserted Batch1"));
+
+    let skipped = client
+        .user()
+        .find_many(&UserFindManyArgs {
+            skip: 1,
+            ..Default::default()
+        })
+        .await
+        .expect("skip-only find_many");
+    assert_eq!(skipped.len(), 2);
+
+    let first_match = client
+        .user()
+        .find_first(&UserFindFirstArgs {
+            where_: Some(UserWhereInput {
+                email: Some(StringFilter {
+                    equals: Some("batch1@example.com".into()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
+            select: Some(vec!["id".into(), "email".into(), "name".into()]),
+            ..Default::default()
+        })
+        .await
+        .expect("find_first")
+        .expect("user exists");
+    assert_eq!(first_match.name.as_deref(), Some("Upserted Batch1"));
+
+    let unique_match = client
+        .user()
+        .find_unique(&UserFindUniqueArgs {
+            where_: Some(UserWhereInput {
+                id: Some(StringFilter {
+                    equals: Some(uid.clone()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
+            ..Default::default()
+        })
+        .await
+        .expect("find_unique")
+        .expect("unique user exists");
+    assert_eq!(unique_match.email, "LiveRust@Example.com");
+
+    // Orders aggregate (avg) + group_by + having + view reads
+    client
+        .adapter()
+        .execute_raw(
+            &format!("INSERT INTO \"{orders_tbl}\" (\"id\", \"user_id\", \"total\", \"created_at\") VALUES ('o1', 'u1', 60, '2026-01-01'), ('o2', 'u1', 90, NULL), ('o3', 'u2', 40, '2026-01-02'), ('o4', 'u3', 200, '2026-01-03')"),
+            &[],
+        )
+        .await
+        .expect("seed orders");
+
+    let agg = client
+        .order()
+        .aggregate(&OrderAggregateArgs {
+            sum: Some(vec!["total".into()]),
+            avg: Some(vec!["total".into()]),
+            min: Some(vec!["total".into()]),
+            max: Some(vec!["total".into()]),
+            ..Default::default()
+        })
+        .await
+        .expect("aggregate orders");
+    assert_eq!(agg["_count"].as_i64(), Some(4));
+    assert_eq!(agg["_sum_total"].as_i64(), Some(390));
+    assert!((agg["_avg_total"].as_f64().unwrap() - 97.5).abs() < 1e-6);
+
+    let grouped = client
+        .order()
+        .group_by(&OrderGroupByArgs {
+            by: vec!["user_id".into()],
+            having: Some(OrderAggregateHavingInput {
+                or: Some(vec![
+                    OrderAggregateHavingInput {
+                        count: Some(OrderCountAggregateFilter {
+                            all: Some(IntFilter {
+                                gte: Some(2),
+                                ..Default::default()
+                            }),
+                            ..Default::default()
+                        }),
+                        sum: Some(OrderNumericAggregateFilter {
+                            total: Some(NumberFilter {
+                                gte: Some(150.0),
+                                ..Default::default()
+                            }),
+                            ..Default::default()
+                        }),
+                        ..Default::default()
+                    },
+                    OrderAggregateHavingInput {
+                        user_id: Some(StringFilter {
+                            equals: Some("u3".into()),
+                            ..Default::default()
+                        }),
+                        ..Default::default()
+                    },
+                ]),
+                ..Default::default()
+            }),
+            order_by: Some(OrderOrderByInput {
+                user_id: Some(SortOrder::Asc),
+                ..Default::default()
+            }),
+            count: Some(json!({ "_all": true, "created_at": true })),
+            sum: Some(vec!["total".into()]),
+            avg: Some(vec!["total".into()]),
+            ..Default::default()
+        })
+        .await
+        .expect("group_by having");
+    assert_eq!(grouped.len(), 2);
+    assert_eq!(grouped[0]["user_id"].as_str(), Some("u1"));
+    assert_eq!(grouped[0]["_count"].as_i64(), Some(2));
+    assert_eq!(grouped[0]["_count_created_at"].as_i64(), Some(1));
+    assert_eq!(grouped[0]["sum_total"].as_i64(), Some(150));
+    assert!((grouped[0]["avg_total"].as_f64().unwrap() - 75.0).abs() < 1e-6);
+
+    assert_eq!(
+        client
+            .adapter()
+            .view("HighOrderView")
+            .count(&CountArgs::default())
+            .await
+            .expect("view count"),
+        1
+    );
+    let view_rows = client
+        .adapter()
+        .view("HighOrderView")
+        .find_many(&FindManyArgs::default())
+        .await
+        .expect("view find_many");
+    assert_eq!(view_rows[0]["id"].as_str(), Some("o4"));
+
+    // Transaction rollback + commit via generated client adapter
+    let users_tbl_rb = users_tbl.clone();
+    let rb: Result<(), Box<dyn std::error::Error + Send + Sync>> = client
+        .adapter()
+        .transaction(move |conn| {
+            let tbl = users_tbl_rb.clone();
+            Box::pin(async move {
+                sqlx::query(&format!(
+                    "INSERT INTO \"{tbl}\" (\"id\", \"email\", \"name\") VALUES ('u-rb', 'rb@example.com', 'Rollback')"
+                ))
+                .execute(&mut *conn)
+                .await?;
+                Err("intentional rollback".into())
+            })
+        })
+        .await;
+    assert!(rb.is_err());
+
+    let users_tbl_ok = users_tbl.clone();
+    client
+        .adapter()
+        .transaction(move |conn| {
+            let tbl = users_tbl_ok.clone();
+            Box::pin(async move {
+                sqlx::query(&format!(
+                    "INSERT INTO \"{tbl}\" (\"id\", \"email\", \"name\") VALUES ('u-ok', 'tx@example.com', 'Committed')"
+                ))
+                .execute(&mut *conn)
+                .await?;
+                Ok(())
+            })
+        })
+        .await
+        .expect("transaction commit");
+
+    assert_eq!(
+        client
+            .user()
+            .find_many(&UserFindManyArgs {
+                where_: Some(UserWhereInput {
+                    email: Some(StringFilter {
+                        in_list: vec!["rb@example.com".into(), "tx@example.com".into()],
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            })
+            .await
+            .expect("verify tx results")
+            .len(),
+        1
+    );
+
+    let _ = client
+        .adapter()
+        .execute_raw(&format!("DROP VIEW IF EXISTS \"{view_tbl}\""), &[])
+        .await;
+    let _ = client
+        .adapter()
+        .execute_raw(&format!("DROP TABLE IF EXISTS \"{orders_tbl}\""), &[])
+        .await;
+    let _ = client
+        .adapter()
+        .execute_raw(&format!("DROP TABLE IF EXISTS \"{users_tbl}\""), &[])
+        .await;
+    let _ = client.adapter().disconnect().await;
+    eprintln!("live_client(rust): live PostgreSQL generated client checks passed");
+}
