@@ -24,29 +24,47 @@ const hasLiveUrls = Boolean(process.env.POSTGRES_DATABASE_URL || process.env.MSS
 const driverUrl = 'https://repo1.maven.org/maven2/org/xerial/sqlite-jdbc/3.46.1.3/sqlite-jdbc-3.46.1.3.jar';
 const postgresDriverUrl = 'https://repo1.maven.org/maven2/org/postgresql/postgresql/42.7.5/postgresql-42.7.5.jar';
 const mssqlDriverUrl = 'https://repo1.maven.org/maven2/com/microsoft/sqlserver/mssql-jdbc/12.8.1.jre11/mssql-jdbc-12.8.1.jre11.jar';
+const mavenMirrors = [
+  'https://maven-central.storage-download.googleapis.com/maven2',
+  'https://repo1.maven.org/maven2',
+  'https://repo.maven.apache.org/maven2',
+];
 
 function resolveJdbcJar(url, required) {
   fs.mkdirSync(libDir, { recursive: true });
-  const jarPath = path.join(libDir, path.basename(url));
-  if (fs.existsSync(jarPath)) return jarPath;
-  const tmpJar = `${jarPath}.tmp-${process.pid}`;
-  try {
-    console.log(`client-compile-check: fetching ${path.basename(jarPath)}`);
-    execFileSync('curl', ['-fsSL', '--retry', '3', '--retry-all-errors', '-o', tmpJar, url], {
-      stdio: 'inherit',
-    });
-    fs.renameSync(tmpJar, jarPath);
-    return jarPath;
-  } catch (err) {
+  const match = /^https?:\/\/[^/]+\/maven2\/(.+)$/.exec(url);
+  const artifactPath = match ? match[1] : url.replace(/^\/+/, '');
+  const jarName = path.basename(artifactPath);
+  const jarPath = path.join(libDir, jarName);
+  if (fs.existsSync(jarPath) && fs.statSync(jarPath).size > 0) return jarPath;
+
+  let lastErr = null;
+  for (const base of mavenMirrors) {
+    const mirrorUrl = `${base}/${artifactPath}`;
+    const tmpJar = `${jarPath}.tmp-${process.pid}`;
     try {
-      fs.rmSync(tmpJar, { force: true });
-    } catch {}
-    if (required) {
-      throw err;
+      console.log(`client-compile-check: fetching ${jarName} from ${new URL(base).hostname}`);
+      execFileSync('curl', ['-fsSL', '--retry', '2', '--retry-all-errors', '-o', tmpJar, mirrorUrl], {
+        stdio: 'inherit',
+      });
+      if (!fs.existsSync(tmpJar) || fs.statSync(tmpJar).size === 0) {
+        throw new Error(`Downloaded empty file for ${jarName}`);
+      }
+      fs.renameSync(tmpJar, jarPath);
+      return jarPath;
+    } catch (err) {
+      lastErr = err;
+      try {
+        fs.rmSync(tmpJar, { force: true });
+      } catch {}
     }
-    console.log(`client-compile-check: ${path.basename(jarPath)} unavailable, skipping runtime test`);
-    return null;
   }
+
+  if (required) {
+    throw lastErr || new Error(`Failed to fetch ${jarName}`);
+  }
+  console.log(`client-compile-check: ${jarName} unavailable, skipping runtime test`);
+  return null;
 }
 
 function resolveSqliteJdbc() {
