@@ -12,6 +12,7 @@ use std::sync::Once;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 static DRIVER: Once = Once::new();
+static CLIENT_TEST_GUARD: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 fn ensure_drivers() {
     DRIVER.call_once(|| {
@@ -19,25 +20,21 @@ fn ensure_drivers() {
     });
 }
 
-fn live_postgres_url() -> Option<String> {
-    let url = std::env::var("POSTGRES_DATABASE_URL").unwrap_or_default();
+fn live_db_url(env_key: &str) -> Option<String> {
+    let url = std::env::var(env_key).unwrap_or_default();
     let trimmed = url.trim().to_string();
     if trimmed.is_empty() {
         if std::env::var("REQUIRE_LIVE_DB").as_deref() == Ok("1") {
-            panic!("REQUIRE_LIVE_DB=1 requires POSTGRES_DATABASE_URL to be set");
+            panic!("REQUIRE_LIVE_DB=1 requires {env_key} to be set");
         }
         return None;
     }
     Some(trimmed)
 }
 
-#[tokio::test]
-async fn live_postgres_generated_client() {
-    let Some(pg_url) = live_postgres_url() else {
-        eprintln!("live_client(rust): skipping (POSTGRES_DATABASE_URL not set)");
-        return;
-    };
+async fn run_live_client_suite(expected_dialect: Dialect, db_url: &str, label: &str) {
     ensure_drivers();
+    let _guard = CLIENT_TEST_GUARD.lock().await;
 
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -48,40 +45,37 @@ async fn live_postgres_generated_client() {
     let orders_tbl = format!("an5_rc_orders_{suffix}");
     let view_tbl = format!("an5_rc_high_orders_{suffix}");
 
-    let client = An5Client::connect(&pg_url)
+    let client = An5Client::connect(db_url)
         .await
-        .expect("connect An5Client to PostgreSQL")
+        .unwrap_or_else(|e| panic!("connect An5Client to {label}: {e}"))
         .with_table("User", &users_tbl)
         .with_table("Order", &orders_tbl);
-    assert_eq!(client.adapter().dialect(), Dialect::Postgres);
+    assert_eq!(client.adapter().dialect(), expected_dialect);
     client
         .adapter()
         .add_table_override("HighOrderView", &view_tbl);
 
-    client
-        .adapter()
-        .execute_raw(
-            &format!("CREATE TABLE \"{users_tbl}\" (\"id\" TEXT PRIMARY KEY, \"email\" TEXT UNIQUE NOT NULL, \"name\" TEXT, \"created_at\" TEXT)"),
-            &[],
-        )
-        .await
-        .expect("create users table");
-    client
-        .adapter()
-        .execute_raw(
-            &format!("CREATE TABLE \"{orders_tbl}\" (\"id\" TEXT PRIMARY KEY, \"user_id\" TEXT NOT NULL, \"total\" INTEGER NOT NULL, \"created_at\" TEXT)"),
-            &[],
-        )
-        .await
-        .expect("create orders table");
-    client
-        .adapter()
-        .execute_raw(
-            &format!("CREATE VIEW \"{view_tbl}\" AS SELECT \"id\", \"user_id\", \"total\" FROM \"{orders_tbl}\" WHERE \"total\" >= 100"),
-            &[],
-        )
-        .await
-        .expect("create view");
+    let q = |ident: &str| expected_dialect.quote_identifier(ident);
+    let ddl = if expected_dialect == Dialect::Mysql {
+        vec![
+            format!("CREATE TABLE {} ({} VARCHAR(191) PRIMARY KEY, {} VARCHAR(191) UNIQUE NOT NULL, {} VARCHAR(191), {} VARCHAR(64))", q(&users_tbl), q("id"), q("email"), q("name"), q("created_at")),
+            format!("CREATE TABLE {} ({} VARCHAR(191) PRIMARY KEY, {} VARCHAR(191) NOT NULL, {} INT NOT NULL, {} VARCHAR(64))", q(&orders_tbl), q("id"), q("user_id"), q("total"), q("created_at")),
+            format!("CREATE VIEW {} AS SELECT {}, {}, {} FROM {} WHERE {} >= 100", q(&view_tbl), q("id"), q("user_id"), q("total"), q(&orders_tbl), q("total")),
+        ]
+    } else {
+        vec![
+            format!("CREATE TABLE {} ({} TEXT PRIMARY KEY, {} TEXT UNIQUE NOT NULL, {} TEXT, {} TEXT)", q(&users_tbl), q("id"), q("email"), q("name"), q("created_at")),
+            format!("CREATE TABLE {} ({} TEXT PRIMARY KEY, {} TEXT NOT NULL, {} INTEGER NOT NULL, {} TEXT)", q(&orders_tbl), q("id"), q("user_id"), q("total"), q("created_at")),
+            format!("CREATE VIEW {} AS SELECT {}, {}, {} FROM {} WHERE {} >= 100", q(&view_tbl), q("id"), q("user_id"), q("total"), q(&orders_tbl), q("total")),
+        ]
+    };
+    for stmt in ddl {
+        client
+            .adapter()
+            .execute_raw(&stmt, &[])
+            .await
+            .expect("create live client schema object");
+    }
 
     // Non-tx create + find_many + mode="insensitive"
     let user = client
@@ -224,7 +218,14 @@ async fn live_postgres_generated_client() {
     client
         .adapter()
         .execute_raw(
-            &format!("INSERT INTO \"{orders_tbl}\" (\"id\", \"user_id\", \"total\", \"created_at\") VALUES ('o1', 'u1', 60, '2026-01-01'), ('o2', 'u1', 90, NULL), ('o3', 'u2', 40, '2026-01-02'), ('o4', 'u3', 200, '2026-01-03')"),
+            &format!(
+                "INSERT INTO {} ({}, {}, {}, {}) VALUES ('o1', 'u1', 60, '2026-01-01'), ('o2', 'u1', 90, NULL), ('o3', 'u2', 40, '2026-01-02'), ('o4', 'u3', 200, '2026-01-03')",
+                q(&orders_tbl),
+                q("id"),
+                q("user_id"),
+                q("total"),
+                q("created_at")
+            ),
             &[],
         )
         .await
@@ -314,34 +315,38 @@ async fn live_postgres_generated_client() {
     assert_eq!(view_rows[0]["id"].as_str(), Some("o4"));
 
     // Transaction rollback + commit via generated client adapter
-    let users_tbl_rb = users_tbl.clone();
+    let rb_sql = format!(
+        "INSERT INTO {} ({}, {}, {}) VALUES ('u-rb', 'rb@example.com', 'Rollback')",
+        q(&users_tbl),
+        q("id"),
+        q("email"),
+        q("name")
+    );
     let rb: Result<(), Box<dyn std::error::Error + Send + Sync>> = client
         .adapter()
         .transaction(move |conn| {
-            let tbl = users_tbl_rb.clone();
+            let sql = rb_sql.clone();
             Box::pin(async move {
-                sqlx::query(&format!(
-                    "INSERT INTO \"{tbl}\" (\"id\", \"email\", \"name\") VALUES ('u-rb', 'rb@example.com', 'Rollback')"
-                ))
-                .execute(&mut *conn)
-                .await?;
+                sqlx::query(&sql).execute(&mut *conn).await?;
                 Err("intentional rollback".into())
             })
         })
         .await;
     assert!(rb.is_err());
 
-    let users_tbl_ok = users_tbl.clone();
+    let ok_sql = format!(
+        "INSERT INTO {} ({}, {}, {}) VALUES ('u-ok', 'tx@example.com', 'Committed')",
+        q(&users_tbl),
+        q("id"),
+        q("email"),
+        q("name")
+    );
     client
         .adapter()
         .transaction(move |conn| {
-            let tbl = users_tbl_ok.clone();
+            let sql = ok_sql.clone();
             Box::pin(async move {
-                sqlx::query(&format!(
-                    "INSERT INTO \"{tbl}\" (\"id\", \"email\", \"name\") VALUES ('u-ok', 'tx@example.com', 'Committed')"
-                ))
-                .execute(&mut *conn)
-                .await?;
+                sqlx::query(&sql).execute(&mut *conn).await?;
                 Ok(())
             })
         })
@@ -369,16 +374,34 @@ async fn live_postgres_generated_client() {
 
     let _ = client
         .adapter()
-        .execute_raw(&format!("DROP VIEW IF EXISTS \"{view_tbl}\""), &[])
+        .execute_raw(&format!("DROP VIEW IF EXISTS {}", q(&view_tbl)), &[])
         .await;
     let _ = client
         .adapter()
-        .execute_raw(&format!("DROP TABLE IF EXISTS \"{orders_tbl}\""), &[])
+        .execute_raw(&format!("DROP TABLE IF EXISTS {}", q(&orders_tbl)), &[])
         .await;
     let _ = client
         .adapter()
-        .execute_raw(&format!("DROP TABLE IF EXISTS \"{users_tbl}\""), &[])
+        .execute_raw(&format!("DROP TABLE IF EXISTS {}", q(&users_tbl)), &[])
         .await;
     let _ = client.adapter().disconnect().await;
-    eprintln!("live_client(rust): live PostgreSQL generated client checks passed");
+    eprintln!("live_client(rust): live {label} generated client checks passed");
+}
+
+#[tokio::test]
+async fn live_postgres_generated_client() {
+    let Some(pg_url) = live_db_url("POSTGRES_DATABASE_URL") else {
+        eprintln!("live_client(rust): skipping PostgreSQL (POSTGRES_DATABASE_URL not set)");
+        return;
+    };
+    run_live_client_suite(Dialect::Postgres, &pg_url, "PostgreSQL").await;
+}
+
+#[tokio::test]
+async fn live_mysql_generated_client() {
+    let Some(mysql_url) = live_db_url("MYSQL_DATABASE_URL") else {
+        eprintln!("live_client(rust): skipping MySQL (MYSQL_DATABASE_URL not set)");
+        return;
+    };
+    run_live_client_suite(Dialect::Mysql, &mysql_url, "MySQL").await;
 }

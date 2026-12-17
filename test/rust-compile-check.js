@@ -21,7 +21,7 @@ const root = path.join(__dirname, '..');
 const rustDir = path.join(root, 'rust');
 const liveOnly = process.argv.includes('--live-only');
 const requireLive = process.env.REQUIRE_LIVE_DB === '1';
-const hasLiveUrl = Boolean(process.env.POSTGRES_DATABASE_URL);
+const hasLiveUrl = Boolean(process.env.POSTGRES_DATABASE_URL || process.env.MYSQL_DATABASE_URL);
 // Look for the adapter checkout beside this repo, then one level further up,
 // so the check works in the monorepo and in a nested workspace layout.
 const adapterCandidates = [
