@@ -1,4 +1,4 @@
-"""Exercise the generated Python client through its real SQLite and PostgreSQL adapters."""
+"""Exercise the generated Python client through its real SQLite, PostgreSQL, and SQL Server adapters."""
 from datetime import datetime, timezone
 import os
 from pathlib import Path
@@ -152,6 +152,118 @@ class GeneratedClientRuntime(unittest.TestCase):
             with self.assertRaises(ValueError):
                 client.order.group_by(by="user_id", having={"total": {"gt": 10}})
 
+def _run_live_generated_client_suite(test_case: unittest.TestCase, dialect: str, db_url: str) -> None:
+    suffix = uuid.uuid4().hex[:12]
+    users_tbl = f"an5_py_cli_users_{suffix}"
+    orders_tbl = f"an5_py_cli_orders_{suffix}"
+    active_view = f"an5_py_cli_active_{suffix}"
+
+    client = An5Client(db_url)
+    live_tables = dict(MODEL_TO_TABLE)
+    live_tables["User"] = users_tbl
+    live_tables["Order"] = orders_tbl
+    set_adapter_metadata({
+        "model_to_table": live_tables,
+        "model_fields": MODEL_FIELDS,
+        "relation_map": RELATION_MAP,
+    })
+
+    if dialect == "mssql":
+        ddl_statements = (
+            f"CREATE TABLE [{users_tbl}] ([id] NVARCHAR(255) PRIMARY KEY, [email] NVARCHAR(255) NOT NULL UNIQUE, [name] NVARCHAR(255), [createdAt] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME())",
+            f"CREATE TABLE [{orders_tbl}] ([id] NVARCHAR(255) PRIMARY KEY, [userId] NVARCHAR(255) NOT NULL, [total] INT NOT NULL, [createdAt] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME())",
+            f"CREATE VIEW [{active_view}] AS SELECT [id], [email], [name] FROM [{users_tbl}] WHERE [name] IS NOT NULL",
+        )
+        drop_statements = (
+            f"IF OBJECT_ID('{active_view}', 'V') IS NOT NULL DROP VIEW [{active_view}]",
+            f"IF OBJECT_ID('{orders_tbl}', 'U') IS NOT NULL DROP TABLE [{orders_tbl}]",
+            f"IF OBJECT_ID('{users_tbl}', 'U') IS NOT NULL DROP TABLE [{users_tbl}]",
+        )
+    else:
+        ddl_statements = (
+            f'CREATE TABLE "{users_tbl}" ("id" TEXT PRIMARY KEY, "email" TEXT NOT NULL UNIQUE, "name" TEXT, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)',
+            f'CREATE TABLE "{orders_tbl}" ("id" TEXT PRIMARY KEY, "userId" TEXT NOT NULL, "total" INT NOT NULL, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)',
+            f'CREATE VIEW "{active_view}" AS SELECT "id", "email", "name" FROM "{users_tbl}" WHERE "name" IS NOT NULL',
+        )
+        drop_statements = (
+            f'DROP VIEW IF EXISTS "{active_view}"',
+            f'DROP TABLE IF EXISTS "{orders_tbl}"',
+            f'DROP TABLE IF EXISTS "{users_tbl}"',
+        )
+
+    try:
+        for stmt in ddl_statements:
+            client.execute_raw(stmt)
+
+        created_a = client.user.create(UserCreateInput(email="alice@example.com", name="Alice"))
+        created_b = client.user.create({"email": "bob@example.com", "name": "Bob"})
+        client.user.create({"email": "carol@example.com"})
+        test_case.assertEqual(client.user.count(), 3)
+
+        updated = client.user.update(
+            where=UserWhereInput(email=StringFilter(equals="bob@example.com")),
+            data=UserUpdateInput(name="Robert"),
+        )
+        test_case.assertEqual(updated["name"], "Robert")
+
+        ci_rows = client.user.find_many(
+            where=UserWhereInput(name=StringFilter(contains="alice", mode="insensitive")),
+        )
+        test_case.assertEqual([r["email"] for r in ci_rows], ["alice@example.com"])
+
+        skipped = client.user.find_many(order_by=UserOrderByInput(email="asc"), skip=1)
+        test_case.assertEqual([r["email"] for r in skipped], ["bob@example.com", "carol@example.com"])
+
+        view_rows = client.adapter.view(active_view).find_many(order_by={"email": "asc"})
+        test_case.assertEqual([r["email"] for r in view_rows], ["alice@example.com", "bob@example.com"])
+
+        now = datetime(2026, 2, 1, 0, 0, tzinfo=timezone.utc)
+        client.order.create_many([
+            {"id": "o1", "userId": created_a["id"], "total": 60, "createdAt": now},
+            {"id": "o2", "userId": created_a["id"], "total": 90},
+            {"id": "o3", "userId": created_b["id"], "total": 40, "createdAt": now},
+        ])
+        grouped = client.order.group_by(
+            OrderGroupByArgs(
+                by=["user_id"],
+                having=OrderAggregateHavingInput(
+                    _count={"_all": IntFilter(gte=2)},
+                    _sum={"total": NumberFilter(gt=100)},
+                ),
+                _count={"_all": True, "created_at": True},
+                _sum={"total": True},
+            )
+        )
+        test_case.assertEqual(len(grouped), 1)
+        test_case.assertEqual(grouped[0]["userId"], created_a["id"])
+        test_case.assertEqual(grouped[0]["_sum"]["total"], 150.0)
+
+        client.transaction(lambda tx: tx.table("User").create({"id": "u_tx_ok", "email": "tx@example.com", "name": "TxOk"}))
+        test_case.assertEqual(client.user.count(), 4)
+
+        def _abort(tx):
+            tx.table("User").create({"id": "u_tx_rb", "email": "rb@example.com", "name": "Rollback"})
+            raise RuntimeError("force rollback")
+
+        with test_case.assertRaises(RuntimeError):
+            client.transaction(_abort)
+        test_case.assertEqual(client.user.count(), 4)
+
+        test_case.assertEqual(client.order.delete_many()["count"], 3)
+        test_case.assertEqual(client.user.delete_many()["count"], 4)
+    finally:
+        for stmt in drop_statements:
+            try:
+                client.execute_raw(stmt)
+            except Exception:
+                pass
+        try:
+            client.adapter.close()
+        except Exception:
+            pass
+        set_adapter_metadata({"model_to_table": MODEL_TO_TABLE, "model_fields": MODEL_FIELDS, "relation_map": RELATION_MAP})
+
+
 class LiveClientPostgresTest(unittest.TestCase):
     def test_live_postgres_generated_client(self):
         pg_url = (os.getenv("POSTGRES_DATABASE_URL") or "").strip()
@@ -160,107 +272,40 @@ class LiveClientPostgresTest(unittest.TestCase):
             if require_live:
                 self.fail("POSTGRES_DATABASE_URL is required when REQUIRE_LIVE_DB=1")
             self.skipTest("POSTGRES_DATABASE_URL not set")
+        _run_live_generated_client_suite(self, "postgresql", pg_url)
 
-        suffix = uuid.uuid4().hex[:12]
-        users_tbl = f"an5_py_cli_users_{suffix}"
-        orders_tbl = f"an5_py_cli_orders_{suffix}"
-        active_view = f"an5_py_cli_active_{suffix}"
 
-        client = An5Client(pg_url)
-        live_tables = dict(MODEL_TO_TABLE)
-        live_tables["User"] = users_tbl
-        live_tables["Order"] = orders_tbl
-        set_adapter_metadata({
-            "model_to_table": live_tables,
-            "model_fields": MODEL_FIELDS,
-            "relation_map": RELATION_MAP,
-        })
+class LiveClientMssqlTest(unittest.TestCase):
+    def test_live_mssql_generated_client(self):
+        mssql_url = (os.getenv("MSSQL_DATABASE_URL") or "").strip()
+        require_live = os.getenv("REQUIRE_LIVE_DB") == "1"
+        require_mssql = os.getenv("REQUIRE_LIVE_PYTHON_MSSQL") == "1"
+        if not mssql_url:
+            if require_live or require_mssql:
+                self.fail("MSSQL_DATABASE_URL is required when REQUIRE_LIVE_DB=1 or REQUIRE_LIVE_PYTHON_MSSQL=1")
+            self.skipTest("MSSQL_DATABASE_URL not set")
 
         try:
-            client.execute_raw(
-                f'CREATE TABLE "{users_tbl}" ("id" TEXT PRIMARY KEY, "email" TEXT NOT NULL UNIQUE, "name" TEXT, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)'
-            )
-            client.execute_raw(
-                f'CREATE TABLE "{orders_tbl}" ("id" TEXT PRIMARY KEY, "userId" TEXT NOT NULL, "total" INT NOT NULL, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)'
-            )
-            client.execute_raw(
-                f'CREATE VIEW "{active_view}" AS SELECT "id", "email", "name" FROM "{users_tbl}" WHERE "name" IS NOT NULL'
-            )
+            import pyodbc  # type: ignore
 
-            created_a = client.user.create(UserCreateInput(email="alice@example.com", name="Alice"))
-            created_b = client.user.create({"email": "bob@example.com", "name": "Bob"})
-            client.user.create({"email": "carol@example.com"})
-            self.assertEqual(client.user.count(), 3)
+            has_driver = any("SQL Server" in d or "FreeTDS" in d for d in pyodbc.drivers())
+        except Exception:
+            has_driver = False
 
-            updated = client.user.update(
-                where=UserWhereInput(email=StringFilter(equals="bob@example.com")),
-                data=UserUpdateInput(name="Robert"),
-            )
-            self.assertEqual(updated["name"], "Robert")
+        if not has_driver and not require_mssql:
+            self.skipTest("pyodbc + SQL Server ODBC driver not installed")
 
-            ci_rows = client.user.find_many(
-                where=UserWhereInput(name=StringFilter(contains="alice", mode="insensitive")),
-            )
-            self.assertEqual([r["email"] for r in ci_rows], ["alice@example.com"])
-
-            skipped = client.user.find_many(order_by=UserOrderByInput(email="asc"), skip=1)
-            self.assertEqual([r["email"] for r in skipped], ["bob@example.com", "carol@example.com"])
-
-            view_rows = client.adapter.view(active_view).find_many(order_by={"email": "asc"})
-            self.assertEqual([r["email"] for r in view_rows], ["alice@example.com", "bob@example.com"])
-
-            now = datetime(2026, 2, 1, 0, 0, tzinfo=timezone.utc)
-            client.order.create_many([
-                {"id": "o1", "userId": created_a["id"], "total": 60, "createdAt": now},
-                {"id": "o2", "userId": created_a["id"], "total": 90},
-                {"id": "o3", "userId": created_b["id"], "total": 40, "createdAt": now},
-            ])
-            grouped = client.order.group_by(
-                OrderGroupByArgs(
-                    by=["user_id"],
-                    having=OrderAggregateHavingInput(
-                        _count={"_all": IntFilter(gte=2)},
-                        _sum={"total": NumberFilter(gt=100)},
-                    ),
-                    _count={"_all": True, "created_at": True},
-                    _sum={"total": True},
-                )
-            )
-            self.assertEqual(len(grouped), 1)
-            self.assertEqual(grouped[0]["userId"], created_a["id"])
-            self.assertEqual(grouped[0]["_sum"]["total"], 150.0)
-
-            client.transaction(lambda tx: tx.table("User").create({"id": "u_tx_ok", "email": "tx@example.com", "name": "TxOk"}))
-            self.assertEqual(client.user.count(), 4)
-
-            def _abort(tx):
-                tx.table("User").create({"id": "u_tx_rb", "email": "rb@example.com", "name": "Rollback"})
-                raise RuntimeError("force rollback")
-
-            with self.assertRaises(RuntimeError):
-                client.transaction(_abort)
-            self.assertEqual(client.user.count(), 4)
-
-            self.assertEqual(client.order.delete_many()["count"], 3)
-            self.assertEqual(client.user.delete_many()["count"], 4)
-        finally:
-            for stmt in (
-                f'DROP VIEW IF EXISTS "{active_view}"',
-                f'DROP TABLE IF EXISTS "{orders_tbl}"',
-                f'DROP TABLE IF EXISTS "{users_tbl}"',
-            ):
-                try:
-                    client.execute_raw(stmt)
-                except Exception:
-                    pass
-            set_adapter_metadata({"model_to_table": MODEL_TO_TABLE, "model_fields": MODEL_FIELDS, "relation_map": RELATION_MAP})
+        _run_live_generated_client_suite(self, "mssql", mssql_url)
 
 
 if __name__ == "__main__":
     live_only = "--live-only" in sys.argv
     if live_only:
         sys.argv = [a for a in sys.argv if a != "--live-only"]
-        suite = unittest.defaultTestLoader.loadTestsFromTestCase(LiveClientPostgresTest)
+        suite = unittest.TestSuite([
+            unittest.defaultTestLoader.loadTestsFromTestCase(LiveClientPostgresTest),
+            unittest.defaultTestLoader.loadTestsFromTestCase(LiveClientMssqlTest),
+        ])
         result = unittest.TextTestRunner(verbosity=2).run(suite)
         raise SystemExit(0 if result.wasSuccessful() else 1)
     unittest.main()
