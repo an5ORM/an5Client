@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	_ "github.com/go-sql-driver/mysql"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	_ "github.com/microsoft/go-mssqldb"
 	_ "modernc.org/sqlite"
@@ -323,6 +324,22 @@ func TestGeneratedClientDsnNormalization(t *testing.T) {
 	if got := an5.NormalizeMssqlDsn("mssql://sa:p%40ss@sql.internal:1435/app?encrypt=false"); got != "sqlserver://sa:p%40ss@sql.internal:1435?TrustServerCertificate=true&database=app&encrypt=disable" {
 		t.Fatalf("NormalizeMssqlDsn RFC = %q", got)
 	}
+	gotMysql, mysqlDialect := an5.NormalizeDsn("mysql://root:an5_ci_mysql@localhost:3306/an5_ci")
+	if mysqlDialect != an5.DialectMysql {
+		t.Fatalf("NormalizeDsn mysql dialect = %v, want mysql", mysqlDialect)
+	}
+	if gotMysql != "root:an5_ci_mysql@tcp(localhost:3306)/an5_ci?parseTime=true" {
+		t.Fatalf("NormalizeDsn(mysql) = %q", gotMysql)
+	}
+	if got := an5.NormalizeMysqlDsn("mariadb://alice:s%40cret@db.internal:3307/app?charset=utf8mb4"); got != "alice:s@cret@tcp(db.internal:3307)/app?charset=utf8mb4&parseTime=true" {
+		t.Fatalf("NormalizeMysqlDsn(mariadb) = %q", got)
+	}
+	if got := an5.NormalizeMysqlDsn("root:pw@tcp(localhost:3306)/app"); got != "root:pw@tcp(localhost:3306)/app?parseTime=true" {
+		t.Fatalf("NormalizeMysqlDsn(native) = %q", got)
+	}
+	if got := an5.NormalizeMysqlDsn("Server=db.internal;Port=3306;Database=app;Uid=root;Pwd=pw;"); got != "root:pw@tcp(db.internal:3306)/app?parseTime=true" {
+		t.Fatalf("NormalizeMysqlDsn(ADO) = %q", got)
+	}
 }
 
 func liveRandomHex(n int) string {
@@ -356,13 +373,27 @@ func liveIntVal(v interface{}) int64 {
 	}
 }
 
+func liveStrVal(v interface{}) string {
+	switch x := v.(type) {
+	case string:
+		return x
+	case []byte:
+		return string(x)
+	case nil:
+		return ""
+	default:
+		return fmt.Sprintf("%v", x)
+	}
+}
+
 func TestGeneratedClientLiveDatabases(t *testing.T) {
 	requireLive := os.Getenv("REQUIRE_LIVE_DB") == "1"
 	pgUrl := strings.TrimSpace(os.Getenv("POSTGRES_DATABASE_URL"))
+	mysqlUrl := strings.TrimSpace(os.Getenv("MYSQL_DATABASE_URL"))
 	mssqlUrl := strings.TrimSpace(os.Getenv("MSSQL_DATABASE_URL"))
 
-	if pgUrl == "" && mssqlUrl == "" && !requireLive {
-		t.Skip("POSTGRES_DATABASE_URL / MSSQL_DATABASE_URL not set")
+	if pgUrl == "" && mysqlUrl == "" && mssqlUrl == "" && !requireLive {
+		t.Skip("POSTGRES_DATABASE_URL / MYSQL_DATABASE_URL / MSSQL_DATABASE_URL not set")
 	}
 
 	if pgUrl != "" {
@@ -371,6 +402,14 @@ func TestGeneratedClientLiveDatabases(t *testing.T) {
 		})
 	} else if requireLive {
 		t.Fatal("POSTGRES_DATABASE_URL is required when REQUIRE_LIVE_DB=1")
+	}
+
+	if mysqlUrl != "" {
+		t.Run("MySQL", func(t *testing.T) {
+			runLiveClientSuite(t, "MySQL", mysqlUrl, an5.DialectMysql, "mysql")
+		})
+	} else if requireLive {
+		t.Fatal("MYSQL_DATABASE_URL is required when REQUIRE_LIVE_DB=1")
 	}
 
 	if mssqlUrl != "" {
@@ -409,6 +448,9 @@ func runLiveClientSuite(t *testing.T, label, connStr string, expectedDialect an5
 		if dialect == an5.DialectMssql {
 			return "[" + strings.ReplaceAll(ident, "]", "]]") + "]"
 		}
+		if dialect == an5.DialectMysql {
+			return "`" + strings.ReplaceAll(ident, "`", "``") + "`"
+		}
 		return `"` + strings.ReplaceAll(ident, `"`, `""`) + `"`
 	}
 	qUsers, qOrders, qView := q(usersTbl), q(ordersTbl), q(activeView)
@@ -435,6 +477,8 @@ func runLiveClientSuite(t *testing.T, label, connStr string, expectedDialect an5
 	strCol, dtCol, dtDefault := "TEXT", "TIMESTAMP", "CURRENT_TIMESTAMP"
 	if dialect == an5.DialectMssql {
 		strCol, dtCol, dtDefault = "NVARCHAR(255)", "DATETIME2", "GETUTCDATE()"
+	} else if dialect == an5.DialectMysql {
+		strCol, dtCol, dtDefault = "VARCHAR(191)", "DATETIME", "CURRENT_TIMESTAMP"
 	}
 	if _, err := db.ExecContext(ctx, fmt.Sprintf(
 		"CREATE TABLE %s (%s %s PRIMARY KEY, %s %s NOT NULL UNIQUE, %s %s, %s %s NOT NULL DEFAULT %s)",
@@ -535,7 +579,7 @@ func runLiveClientSuite(t *testing.T, label, connStr string, expectedDialect an5
 		Sum:     []string{"total"},
 		OrderBy: &an5.OrderOrderByInput{UserId: an5.SortOrderPtr(an5.SortOrderAsc)},
 	})
-	if err != nil || len(grouped) != 2 || fmt.Sprintf("%v", grouped[0]["user_id"]) != "u1" || liveIntVal(grouped[0]["_sum_total"]) != 150 {
+	if err != nil || len(grouped) != 2 || liveStrVal(grouped[0]["user_id"]) != "u1" || liveIntVal(grouped[0]["_sum_total"]) != 150 {
 		t.Fatalf("%s GroupBy=%#v err=%v", label, grouped, err)
 	}
 
@@ -544,7 +588,7 @@ func runLiveClientSuite(t *testing.T, label, connStr string, expectedDialect an5
 		OrderBy: &an5.OrderOrderByInput{UserId: an5.SortOrderPtr(an5.SortOrderAsc)},
 		Skip:    an5.IntPtr(1),
 	})
-	if err != nil || len(paged) != 2 || fmt.Sprintf("%v", paged[0]["user_id"]) != "u2" {
+	if err != nil || len(paged) != 2 || liveStrVal(paged[0]["user_id"]) != "u2" {
 		t.Fatalf("%s GroupBy Skip=%#v err=%v", label, paged, err)
 	}
 
