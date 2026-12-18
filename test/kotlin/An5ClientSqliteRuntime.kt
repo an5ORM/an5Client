@@ -250,13 +250,14 @@ object An5ClientSqliteRuntime {
 
     private fun runLiveDatabases(liveOnly: Boolean) {
         val pgUrl = System.getenv("POSTGRES_DATABASE_URL")?.trim().orEmpty()
+        val mysqlUrl = System.getenv("MYSQL_DATABASE_URL")?.trim().orEmpty()
         val mssqlUrl = System.getenv("MSSQL_DATABASE_URL")?.trim().orEmpty()
         val requireLive = System.getenv("REQUIRE_LIVE_DB") == "1"
 
-        if (pgUrl.isEmpty() && mssqlUrl.isEmpty()) {
+        if (pgUrl.isEmpty() && mysqlUrl.isEmpty() && mssqlUrl.isEmpty()) {
             if (requireLive || liveOnly) {
                 if (requireLive) {
-                    throw IllegalStateException("REQUIRE_LIVE_DB=1 requires POSTGRES_DATABASE_URL or MSSQL_DATABASE_URL")
+                    throw IllegalStateException("REQUIRE_LIVE_DB=1 requires POSTGRES_DATABASE_URL, MYSQL_DATABASE_URL, or MSSQL_DATABASE_URL")
                 }
                 println("An5ClientSqliteRuntime: no live database URLs configured, skipping")
             }
@@ -265,9 +266,18 @@ object An5ClientSqliteRuntime {
 
         if (pgUrl.isNotEmpty()) {
             runLiveClientSuite("PostgreSQL", pgUrl, Dialect.POSTGRES)
+        } else if (requireLive) {
+            throw IllegalStateException("REQUIRE_LIVE_DB=1 requires POSTGRES_DATABASE_URL")
+        }
+        if (mysqlUrl.isNotEmpty()) {
+            runLiveClientSuite("MySQL", mysqlUrl, Dialect.MYSQL)
+        } else if (requireLive) {
+            throw IllegalStateException("REQUIRE_LIVE_DB=1 requires MYSQL_DATABASE_URL")
         }
         if (mssqlUrl.isNotEmpty()) {
             runLiveClientSuite("SQL Server", mssqlUrl, Dialect.MSSQL)
+        } else if (requireLive) {
+            throw IllegalStateException("REQUIRE_LIVE_DB=1 requires MSSQL_DATABASE_URL")
         }
     }
 
@@ -277,12 +287,18 @@ object An5ClientSqliteRuntime {
         val ordersTbl = "an5_kt_cli_orders_$suffix"
         val activeView = "an5_kt_cli_active_$suffix"
 
-        val strCol = if (expectedDialect == Dialect.MSSQL) "NVARCHAR(255)" else "TEXT"
-        val dtCol = if (expectedDialect == Dialect.MSSQL) "DATETIME2" else "TIMESTAMP"
-        val dtDefault = if (expectedDialect == Dialect.MSSQL) "GETUTCDATE()" else "CURRENT_TIMESTAMP"
-        val q = { name: String ->
-            if (expectedDialect == Dialect.MSSQL) "[$name]" else "\"$name\""
+        val strCol = when (expectedDialect) {
+            Dialect.MSSQL -> "NVARCHAR(255)"
+            Dialect.MYSQL -> "VARCHAR(191)"
+            else -> "TEXT"
         }
+        val dtCol = when (expectedDialect) {
+            Dialect.MSSQL -> "DATETIME2"
+            Dialect.MYSQL -> "DATETIME"
+            else -> "TIMESTAMP"
+        }
+        val dtDefault = if (expectedDialect == Dialect.MSSQL) "GETUTCDATE()" else "CURRENT_TIMESTAMP"
+        val q = { name: String -> expectedDialect.quoteIdentifier(name) }
 
         An5Db(connectionString).use { db ->
             checkEquals("live $label dialect", Dialect.detect(connectionString), expectedDialect)

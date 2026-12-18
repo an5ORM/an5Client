@@ -24,9 +24,10 @@ const javaOnly = process.argv.includes('--java-only');
 const runJava = !kotlinOnly;
 const runKotlin = !javaOnly;
 const requireLive = process.env.REQUIRE_LIVE_DB === '1';
-const hasLiveUrls = Boolean(process.env.POSTGRES_DATABASE_URL || process.env.MSSQL_DATABASE_URL);
+const hasLiveUrls = Boolean(process.env.POSTGRES_DATABASE_URL || process.env.MYSQL_DATABASE_URL || process.env.MSSQL_DATABASE_URL);
 const driverUrl = 'https://repo1.maven.org/maven2/org/xerial/sqlite-jdbc/3.46.1.3/sqlite-jdbc-3.46.1.3.jar';
 const postgresDriverUrl = 'https://repo1.maven.org/maven2/org/postgresql/postgresql/42.7.5/postgresql-42.7.5.jar';
+const mysqlDriverUrl = 'https://repo1.maven.org/maven2/com/mysql/mysql-connector-j/9.2.0/mysql-connector-j-9.2.0.jar';
 const mssqlDriverUrl = 'https://repo1.maven.org/maven2/com/microsoft/sqlserver/mssql-jdbc/12.8.1.jre11/mssql-jdbc-12.8.1.jre11.jar';
 const mavenMirrors = [
   'https://maven-central.storage-download.googleapis.com/maven2',
@@ -269,6 +270,9 @@ try {
       if (process.env.POSTGRES_DATABASE_URL || requireLive) {
         classpathJars.push(resolveJdbcJar(postgresDriverUrl, true));
       }
+      if (process.env.MYSQL_DATABASE_URL || requireLive) {
+        classpathJars.push(resolveJdbcJar(mysqlDriverUrl, true));
+      }
       if (process.env.MSSQL_DATABASE_URL || requireLive) {
         classpathJars.push(resolveJdbcJar(mssqlDriverUrl, true));
       }
@@ -293,7 +297,7 @@ try {
         );
       } else if (liveOnly) {
         if (requireLive) {
-          throw new Error('POSTGRES_DATABASE_URL / MSSQL_DATABASE_URL and JDBC drivers are required when REQUIRE_LIVE_DB=1');
+          throw new Error('POSTGRES_DATABASE_URL / MYSQL_DATABASE_URL / MSSQL_DATABASE_URL and JDBC drivers are required when REQUIRE_LIVE_DB=1');
         }
         console.log('client-compile-check: no live database URLs set, skipping Java live DB runtime tests');
       }
@@ -303,7 +307,7 @@ try {
     if (runKotlin) {
       if (liveOnly && !hasLiveUrls) {
         if (requireLive) {
-          throw new Error('POSTGRES_DATABASE_URL / MSSQL_DATABASE_URL are required when REQUIRE_LIVE_DB=1');
+          throw new Error('POSTGRES_DATABASE_URL / MYSQL_DATABASE_URL / MSSQL_DATABASE_URL are required when REQUIRE_LIVE_DB=1');
         }
         console.log('client-compile-check: no live database URLs set, skipping Kotlin live DB runtime tests');
       } else if (!kotlinTool) {

@@ -77,12 +77,20 @@ public final class An5ClientSqliteRuntime {
 
     boolean requireLive = "1".equals(System.getenv("REQUIRE_LIVE_DB"));
     String pgUrl = System.getenv("POSTGRES_DATABASE_URL");
+    String mysqlUrl = System.getenv("MYSQL_DATABASE_URL");
     String mssqlUrl = System.getenv("MSSQL_DATABASE_URL");
 
     if (pgUrl != null && !pgUrl.trim().isEmpty()) {
       runLiveClientSuite("PostgreSQL", pgUrl.trim(), Dialect.POSTGRES);
     } else if (requireLive) {
       System.err.println("FAIL: POSTGRES_DATABASE_URL is required when REQUIRE_LIVE_DB=1");
+      failures++;
+    }
+
+    if (mysqlUrl != null && !mysqlUrl.trim().isEmpty()) {
+      runLiveClientSuite("MySQL", mysqlUrl.trim(), Dialect.MYSQL);
+    } else if (requireLive) {
+      System.err.println("FAIL: MYSQL_DATABASE_URL is required when REQUIRE_LIVE_DB=1");
       failures++;
     }
 
@@ -281,8 +289,14 @@ public final class An5ClientSqliteRuntime {
     String qUserId = dialect.quoteIdentifier("userId");
     String qTotal = dialect.quoteIdentifier("total");
 
-    String strCol = dialect == Dialect.MSSQL ? "NVARCHAR(255)" : "TEXT";
-    String dtCol = dialect == Dialect.MSSQL ? "DATETIME2" : "TIMESTAMP";
+    String strCol =
+        dialect == Dialect.MSSQL
+            ? "NVARCHAR(255)"
+            : dialect == Dialect.MYSQL ? "VARCHAR(191)" : "TEXT";
+    String dtCol =
+        dialect == Dialect.MSSQL
+            ? "DATETIME2"
+            : dialect == Dialect.MYSQL ? "DATETIME" : "TIMESTAMP";
     String dtDefault = dialect == Dialect.MSSQL ? "GETUTCDATE()" : "CURRENT_TIMESTAMP";
 
     try (An5DbContext db = new An5DbContext(connectionString)) {
