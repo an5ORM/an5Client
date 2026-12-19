@@ -65,6 +65,10 @@ namespace SmokeTest
             Check("app.db", An5Provider.Detect("app.db"), An5Dialect.Sqlite);
             Check(":memory:", An5Provider.Detect(":memory:"), An5Dialect.Sqlite);
             Check("postgres://u@h/db", An5Provider.Detect("postgres://u@h/db"), An5Dialect.Postgres);
+            Check("mysql://u@h/db", An5Provider.Detect("mysql://u@h/db"), An5Dialect.Mysql);
+            Check("mysql2://u@h/db", An5Provider.Detect("mysql2://u@h/db"), An5Dialect.Mysql);
+            Check("mariadb://u@h/db", An5Provider.Detect("mariadb://u@h/db"), An5Dialect.Mysql);
+            Check("Server=s;Port=3306;Database=d", An5Provider.Detect("Server=s;Port=3306;Database=d"), An5Dialect.Mysql);
             Check("Server=s;Database=d", An5Provider.Detect("Server=s;Database=d"), An5Dialect.Mssql);
         }
 
@@ -72,6 +76,7 @@ namespace SmokeTest
         {
             Console.WriteLine("\n[table name]");
             Check("sqlite strips dbo.", An5Provider.TableName("dbo.users", An5Dialect.Sqlite), "users");
+            Check("mysql strips dbo.", An5Provider.TableName("dbo.users", An5Dialect.Mysql), "users");
             Check("mssql keeps dbo.", An5Provider.TableName("dbo.users", An5Dialect.Mssql), "dbo.users");
             Check("postgres keeps dbo.", An5Provider.TableName("dbo.users", An5Dialect.Postgres), "dbo.users");
         }
@@ -91,6 +96,16 @@ namespace SmokeTest
                 "postgres ado passthrough",
                 An5Provider.NormalizePostgres("Host=localhost;Database=an5_ci"),
                 "Host=localhost;Database=an5_ci"
+            );
+            Check(
+                "mysql uri",
+                An5Provider.NormalizeMysql("mysql://root:p%40ss@db.local:3306/an5_ci?sslmode=disable"),
+                "Server=db.local;Port=3306;Database=an5_ci;User Id=root;Password=p@ss;SslMode=None;AllowPublicKeyRetrieval=True"
+            );
+            Check(
+                "mysql ado passthrough",
+                An5Provider.NormalizeMysql("Server=localhost;Port=3306;Database=an5_ci"),
+                "Server=localhost;Port=3306;Database=an5_ci"
             );
             Check(
                 "mssql semicolon uri",
@@ -431,8 +446,8 @@ namespace SmokeTest
                 using (var conn = An5Provider.Open(connectionString, expectedDialect))
                 using (var cmd = conn.CreateCommand())
                 {
-                    var strCol = expectedDialect == An5Dialect.Mssql ? "NVARCHAR(255)" : "TEXT";
-                    var dtCol = expectedDialect == An5Dialect.Mssql ? "DATETIME2" : "TIMESTAMPTZ";
+                    var strCol = expectedDialect == An5Dialect.Mssql ? "NVARCHAR(255)" : (expectedDialect == An5Dialect.Mysql ? "VARCHAR(191)" : "TEXT");
+                    var dtCol = expectedDialect == An5Dialect.Mssql ? "DATETIME2" : (expectedDialect == An5Dialect.Mysql ? "DATETIME" : "TIMESTAMPTZ");
                     cmd.CommandText = $@"
 CREATE TABLE {Q(usersTbl)} ({Q("id")} {strCol} PRIMARY KEY, {Q("email")} {strCol} NOT NULL UNIQUE, {Q("name")} {strCol} NULL, {Q("createdAt")} {dtCol} NOT NULL);
 CREATE TABLE {Q(ordersTbl)} ({Q("id")} {strCol} PRIMARY KEY, {Q("userId")} {strCol} NOT NULL, {Q("total")} INT NOT NULL, {Q("createdAt")} {dtCol} NOT NULL);";
@@ -588,7 +603,18 @@ CREATE TABLE {Q(ordersTbl)} ({Q("id")} {strCol} PRIMARY KEY, {Q("userId")} {strC
 
                 var requireLive = string.Equals(Environment.GetEnvironmentVariable("REQUIRE_LIVE_DB"), "1", StringComparison.Ordinal);
                 var pgUrl = Environment.GetEnvironmentVariable("POSTGRES_DATABASE_URL");
+                var mysqlUrl = Environment.GetEnvironmentVariable("MYSQL_DATABASE_URL");
                 var mssqlUrl = Environment.GetEnvironmentVariable("MSSQL_DATABASE_URL");
+
+                if (!string.IsNullOrWhiteSpace(mysqlUrl))
+                {
+                    LiveClientSuite("MySQL", mysqlUrl, An5Dialect.Mysql);
+                }
+                else if (requireLive)
+                {
+                    Console.WriteLine("  FAIL MYSQL_DATABASE_URL is required when REQUIRE_LIVE_DB=1");
+                    _failed++;
+                }
 
                 if (!string.IsNullOrWhiteSpace(pgUrl))
                 {
