@@ -179,6 +179,17 @@ def _run_live_generated_client_suite(test_case: unittest.TestCase, dialect: str,
             f"IF OBJECT_ID('{orders_tbl}', 'U') IS NOT NULL DROP TABLE [{orders_tbl}]",
             f"IF OBJECT_ID('{users_tbl}', 'U') IS NOT NULL DROP TABLE [{users_tbl}]",
         )
+    elif dialect == "mysql":
+        ddl_statements = (
+            f"CREATE TABLE `{users_tbl}` (`id` VARCHAR(191) PRIMARY KEY, `email` VARCHAR(191) NOT NULL UNIQUE, `name` VARCHAR(191), `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+            f"CREATE TABLE `{orders_tbl}` (`id` VARCHAR(191) PRIMARY KEY, `userId` VARCHAR(191) NOT NULL, `total` INT NOT NULL, `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+            f"CREATE VIEW `{active_view}` AS SELECT `id`, `email`, `name` FROM `{users_tbl}` WHERE `name` IS NOT NULL",
+        )
+        drop_statements = (
+            f"DROP VIEW IF EXISTS `{active_view}`",
+            f"DROP TABLE IF EXISTS `{orders_tbl}`",
+            f"DROP TABLE IF EXISTS `{users_tbl}`",
+        )
     else:
         ddl_statements = (
             f'CREATE TABLE "{users_tbl}" ("id" TEXT PRIMARY KEY, "email" TEXT NOT NULL UNIQUE, "name" TEXT, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)',
@@ -275,6 +286,17 @@ class LiveClientPostgresTest(unittest.TestCase):
         _run_live_generated_client_suite(self, "postgresql", pg_url)
 
 
+class LiveClientMysqlTest(unittest.TestCase):
+    def test_live_mysql_generated_client(self):
+        mysql_url = (os.getenv("MYSQL_DATABASE_URL") or "").strip()
+        require_live = os.getenv("REQUIRE_LIVE_DB") == "1"
+        if not mysql_url:
+            if require_live:
+                self.fail("MYSQL_DATABASE_URL is required when REQUIRE_LIVE_DB=1")
+            self.skipTest("MYSQL_DATABASE_URL not set")
+        _run_live_generated_client_suite(self, "mysql", mysql_url)
+
+
 class LiveClientMssqlTest(unittest.TestCase):
     def test_live_mssql_generated_client(self):
         mssql_url = (os.getenv("MSSQL_DATABASE_URL") or "").strip()
@@ -304,6 +326,7 @@ if __name__ == "__main__":
         sys.argv = [a for a in sys.argv if a != "--live-only"]
         suite = unittest.TestSuite([
             unittest.defaultTestLoader.loadTestsFromTestCase(LiveClientPostgresTest),
+            unittest.defaultTestLoader.loadTestsFromTestCase(LiveClientMysqlTest),
             unittest.defaultTestLoader.loadTestsFromTestCase(LiveClientMssqlTest),
         ])
         result = unittest.TextTestRunner(verbosity=2).run(suite)
