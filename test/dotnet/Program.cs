@@ -62,13 +62,18 @@ namespace SmokeTest
             Console.WriteLine("\n[dialect detection]");
             Check("sqlite:app.db", An5Provider.Detect("sqlite:app.db"), An5Dialect.Sqlite);
             Check("Data Source=app.db", An5Provider.Detect("Data Source=app.db"), An5Dialect.Sqlite);
+            Check("Data Source=:memory:", An5Provider.Detect("Data Source=:memory:"), An5Dialect.Sqlite);
+            Check("file:app.db?mode=rwc", An5Provider.Detect("file:app.db?mode=rwc"), An5Dialect.Sqlite);
+            Check("Data Source=sqlhost,1433;Initial Catalog=app", An5Provider.Detect("Data Source=sqlhost,1433;Initial Catalog=app"), An5Dialect.Mssql);
             Check("app.db", An5Provider.Detect("app.db"), An5Dialect.Sqlite);
             Check(":memory:", An5Provider.Detect(":memory:"), An5Dialect.Sqlite);
             Check("postgres://u@h/db", An5Provider.Detect("postgres://u@h/db"), An5Dialect.Postgres);
+            Check("Server=pg.internal;Port=5432;Database=d", An5Provider.Detect("Server=pg.internal;Port=5432;Database=d"), An5Dialect.Postgres);
             Check("mysql://u@h/db", An5Provider.Detect("mysql://u@h/db"), An5Dialect.Mysql);
             Check("mysql2://u@h/db", An5Provider.Detect("mysql2://u@h/db"), An5Dialect.Mysql);
             Check("mariadb://u@h/db", An5Provider.Detect("mariadb://u@h/db"), An5Dialect.Mysql);
             Check("Server=s;Port=3306;Database=d", An5Provider.Detect("Server=s;Port=3306;Database=d"), An5Dialect.Mysql);
+            Check("Server=s;AllowPublicKeyRetrieval=True;Database=d", An5Provider.Detect("Server=s;AllowPublicKeyRetrieval=True;Database=d"), An5Dialect.Mysql);
             Check("Server=s;Database=d", An5Provider.Detect("Server=s;Database=d"), An5Dialect.Mssql);
         }
 

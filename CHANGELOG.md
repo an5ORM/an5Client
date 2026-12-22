@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- **Regenerated `.NET` client `An5Provider.Detect()` SQL Server `Data Source=...` parity (`dotnet/An5DbContext.cs`, `test/dotnet/Program.cs`)** — regenerated the `.NET` client with `IsSqliteDataSource()` so SQL Server `Data Source=sqlhost,1433;Initial Catalog=app` strings resolve to `An5Dialect.Mssql` rather than `Sqlite`, alongside `file:...?` and PostgreSQL `Port=5432` detection.
+
 ### Added
 - **Regenerated `.NET` client MySQL 8.4 support & live MySQL 8.4 integration (`dotnet/`, `test:integration:live:dotnet`)** — regenerated `dotnet/An5DbContext.cs` with `An5Dialect.Mysql`, `An5Provider.NormalizeMysql()`, `MySqlConnector` (`2.6.2`) connection opening, backtick quoting, `dbo.` prefix normalization, `LIMIT 18446744073709551615 OFFSET` skip-only pagination, and MySQL-safe `VectorSearch` fallback, updated `test/dotnet-compile-check.js` and `test/dotnet-sqlite-smoke.js`, and extended `test/dotnet/Program.cs` (`MYSQL_DATABASE_URL` with `VARCHAR(191)`/`DATETIME` DDL) to verify compiled `.NET` CRUD, `StringFilter` `Mode = "insensitive"`, `GroupBy` + `Having`, `Skip`-only pagination, and transactions against live MySQL 8.4 in CI alongside PostgreSQL and SQL Server.
 - **Python live MySQL 8.4 generated client integration (`test:integration:live:python`)** — added `LiveClientMysqlTest` in `test/python-sqlite-runtime.py` (with MySQL `VARCHAR(191)`/`DATETIME` DDL and backtick quoting) verifying `An5Client(MYSQL_DATABASE_URL)` CRUD, `StringFilter(mode="insensitive")`, `skip`-only pagination, `OrderGroupByArgs` + `Having`, `ViewClient`, and `transaction()` commit/rollback against live MySQL 8.4 in CI alongside PostgreSQL and SQL Server.
