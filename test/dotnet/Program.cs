@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.IO;
 using System.Linq;
 using An5Orm;
@@ -21,6 +22,14 @@ namespace SmokeTest
         public string Id { get; set; }
         public float[] Embedding { get; set; }
         public double Distance { get; set; }
+    }
+
+    public class AutoItem
+    {
+        [Key]
+        public int Seq { get; set; }
+        public string Label { get; set; }
+        public byte[] Payload { get; set; }
     }
 
     internal static class Program
@@ -572,6 +581,44 @@ CREATE TABLE {Q(ordersTbl)} ({Q("id")} {strCol} PRIMARY KEY, {Q("userId")} {strC
                 }
                 Check($"live {label} tx rollback count", users.Count(), 4);
                 Check($"live {label} DeleteMany", orders.DeleteMany(new OrderWhereInput { UserId = new StringFilter { Equals = "u3" } }), 1);
+
+                var autoTbl = "an5_dotnet_cli_auto_" + Guid.NewGuid().ToString("N").Substring(0, 8);
+                var autoPK = expectedDialect == An5Dialect.Mysql
+                    ? "seq INT AUTO_INCREMENT PRIMARY KEY"
+                    : (expectedDialect == An5Dialect.Mssql ? "seq INT IDENTITY(1,1) PRIMARY KEY" : "seq SERIAL PRIMARY KEY");
+                var autoCol = expectedDialect == An5Dialect.Mssql
+                    ? "label NVARCHAR(64) NOT NULL DEFAULT 'anon'"
+                    : "label VARCHAR(64) NOT NULL DEFAULT 'anon'";
+                try
+                {
+                    using (var conn = An5Provider.Open(connectionString, expectedDialect))
+                    using (var cmd = conn.CreateCommand())
+                    {
+                        cmd.CommandText = $"CREATE TABLE {Q(autoTbl)} ({autoPK}, {autoCol})";
+                        cmd.ExecuteNonQuery();
+                    }
+                    var autoClient = new TableClient<AutoItem>(connectionString, autoTbl);
+                    var emptyAuto = new AutoItem();
+                    var res1 = autoClient.Create(emptyAuto);
+                    Check($"live {label} empty auto seq", res1.Seq, 1);
+                    Check($"live {label} empty auto input hydrated", emptyAuto.Seq, 1);
+                    Check($"live {label} empty auto label", res1.Label, "anon");
+                    var res2 = autoClient.Create(new AutoItem { Label = "Repeat" });
+                    Check($"live {label} repeat1 auto seq", res2.Seq, 2);
+                    var res3 = autoClient.Create(new AutoItem { Label = "Repeat" });
+                    Check($"live {label} repeat2 auto seq", res3.Seq, 3);
+                }
+                finally
+                {
+                    try
+                    {
+                        using var conn = An5Provider.Open(connectionString, expectedDialect);
+                        using var cmd = conn.CreateCommand();
+                        cmd.CommandText = DropSql(autoTbl);
+                        cmd.ExecuteNonQuery();
+                    }
+                    catch { }
+                }
             }
             finally
             {
@@ -590,6 +637,54 @@ CREATE TABLE {Q(ordersTbl)} ({Q("id")} {strCol} PRIMARY KEY, {Q("userId")} {strC
             }
         }
 
+        private static void AutoIncrementAndDefaultCreate(string dbPath)
+        {
+            Console.WriteLine("\n[autoincrement & default create]");
+            var cs = $"sqlite:{dbPath}";
+            using (var conn = An5Provider.Open(cs, An5Dialect.Sqlite))
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "CREATE TABLE auto_items (seq INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL DEFAULT 'anon', payload BLOB)";
+                cmd.ExecuteNonQuery();
+            }
+
+            var items = new TableClient<AutoItem>(cs, "auto_items");
+            var emptyIn = new AutoItem();
+            var c1 = items.Create(emptyIn);
+            Check("empty default seq", c1.Seq, 1);
+            Check("empty default input hydrated", emptyIn.Seq, 1);
+            Check("empty default label", c1.Label, "anon");
+
+            var c2 = items.Create(new AutoItem { Label = "Repeat" });
+            Check("repeat1 seq", c2.Seq, 2);
+            var c3 = items.Create(new AutoItem { Label = "Repeat", Payload = new byte[] { 1, 2, 3 } });
+            Check("repeat2 seq with blob", c3.Seq, 3);
+            Check("repeat2 blob length", c3.Payload?.Length ?? 0, 3);
+
+            var c4 = items.Create(new AutoItem { Seq = 99, Label = "Explicit" });
+            Check("explicit seq", c4.Seq, 99);
+            var c5 = items.Create(new AutoItem { Label = "AfterExplicit" });
+            Check("post-explicit seq", c5.Seq, 100);
+
+            var upExisting = items.Upsert(new AutoItem { Seq = 2, Label = "Updated2" });
+            Check("upsert existing seq 2", upExisting.Label, "Updated2");
+            Check("upsert left seq 1 intact", items.FindUnique(1)?.Label, "anon");
+            var upNew = items.Upsert(new AutoItem { Label = "UpsertNew" });
+            Check("upsert created seq 101", upNew.Seq, 101);
+            Check("delete seq 2", items.Delete(2), true);
+
+            var ctx = new An5DbContext(cs);
+            var autoUser = new An5Orm.Entities.User
+            {
+                Email = "auto-uuid@example.com",
+                CreatedAt = DateTime.UtcNow,
+            };
+            var createdUser = ctx.Users.Create(autoUser);
+            Check("string auto UUID generated", Guid.TryParse(createdUser.Id, out _), true);
+            Check("string auto UUID hydrated", autoUser.Id, createdUser.Id);
+            ctx.Users.Delete(createdUser.Id);
+        }
+
         private static int Main(string[] args)
         {
             bool liveOnly = args != null && args.Any(a => a == "--live-only");
@@ -604,6 +699,7 @@ CREATE TABLE {Q(ordersTbl)} ({Q("id")} {strCol} PRIMARY KEY, {Q("userId")} {strC
                     Crud(dbPath);
                     Transactions(dbPath);
                     VectorSearchFallback(dbPath);
+                    AutoIncrementAndDefaultCreate(dbPath);
                 }
 
                 var requireLive = string.Equals(Environment.GetEnvironmentVariable("REQUIRE_LIVE_DB"), "1", StringComparison.Ordinal);
