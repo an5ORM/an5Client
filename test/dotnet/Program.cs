@@ -584,11 +584,11 @@ CREATE TABLE {Q(ordersTbl)} ({Q("id")} {strCol} PRIMARY KEY, {Q("userId")} {strC
 
                 var autoTbl = "an5_dotnet_cli_auto_" + Guid.NewGuid().ToString("N").Substring(0, 8);
                 var autoPK = expectedDialect == An5Dialect.Mysql
-                    ? "seq INT AUTO_INCREMENT PRIMARY KEY"
-                    : (expectedDialect == An5Dialect.Mssql ? "seq INT IDENTITY(1,1) PRIMARY KEY" : "seq SERIAL PRIMARY KEY");
+                    ? $"{Q("Seq")} INT AUTO_INCREMENT PRIMARY KEY"
+                    : (expectedDialect == An5Dialect.Mssql ? $"{Q("Seq")} INT IDENTITY(1,1) PRIMARY KEY" : $"{Q("Seq")} SERIAL PRIMARY KEY");
                 var autoCol = expectedDialect == An5Dialect.Mssql
-                    ? "label NVARCHAR(64) NOT NULL DEFAULT 'anon'"
-                    : "label VARCHAR(64) NOT NULL DEFAULT 'anon'";
+                    ? $"{Q("Label")} NVARCHAR(64) NOT NULL DEFAULT 'anon'"
+                    : $"{Q("Label")} VARCHAR(64) NOT NULL DEFAULT 'anon'";
                 try
                 {
                     using (var conn = An5Provider.Open(connectionString, expectedDialect))
