@@ -1,5 +1,5 @@
 use an5_client::client::An5Client;
-use an5_client::filters::{BoolFilter, DateTimeFilter, IntFilter, NumberFilter, SortOrder, StringFilter};
+use an5_client::filters::{BoolFilter, DateTimeFilter, Dialect, IntFilter, NumberFilter, SortOrder, StringFilter};
 use an5_client::models::{
     OrderAggregateArgs, OrderAggregateHavingInput, OrderCountAggregateFilter, OrderGroupByArgs,
     OrderNumericAggregateFilter, OrderOrderByInput, UserCreateInput, UserFindFirstArgs,
@@ -220,4 +220,13 @@ async fn generated_client_sqlite_crud() {
     assert_eq!(client.table("User").count(&CountArgs::default()).await.unwrap(),0);
     let _ = client.adapter().disconnect().await;
     std::fs::remove_file(path).unwrap();
+
+    // Generated Dialect::detect parity across SQLite/PostgreSQL/MySQL/MSSQL ADO and URI forms
+    assert_eq!(Dialect::detect("Data Source=:memory:"), Dialect::Sqlite);
+    assert_eq!(Dialect::detect("Data Source=./app.sqlite3;Cache=Shared"), Dialect::Sqlite);
+    assert_eq!(Dialect::detect("app.db?mode=ro"), Dialect::Sqlite);
+    assert_eq!(Dialect::detect("Data Source=sqlhost,1433;Initial Catalog=app"), Dialect::Mssql);
+    assert_eq!(Dialect::detect("sqlserver://host;database=app;port=5432"), Dialect::Mssql);
+    assert_eq!(Dialect::detect("Server=my.internal;Database=app;AllowPublicKeyRetrieval=True"), Dialect::Mysql);
+    assert_eq!(Dialect::detect("Host=pg.internal;Database=app;SSL Mode=Require"), Dialect::Postgres);
 }

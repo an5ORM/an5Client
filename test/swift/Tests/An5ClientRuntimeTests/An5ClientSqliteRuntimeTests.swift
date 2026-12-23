@@ -155,5 +155,14 @@ final class An5ClientSqliteRuntimeTests: XCTestCase {
         XCTAssertEqual(deleted?.id, "u4")
         XCTAssertEqual(try db.user.deleteMany(), 3)
         XCTAssertEqual(try db.user.count(), 0)
+
+        for connStr in ["Data Source=:memory:;Mode=Memory", "sqlite:///:memory:?cache=shared", "SQLITE::MEMORY:"] {
+            let connDb = try An5Db(connectionString: connStr)
+            XCTAssertEqual(connDb.dialect, .sqlite)
+            try connDb.execute("CREATE TABLE probe (id INTEGER PRIMARY KEY)")
+            try connDb.execute("INSERT INTO probe (id) VALUES (?)", [1])
+            let rows = try connDb.query("SELECT id FROM probe")
+            XCTAssertEqual(rows.count, 1)
+        }
     }
 }

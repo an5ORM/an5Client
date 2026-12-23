@@ -312,6 +312,24 @@ func TestGeneratedClientDsnNormalization(t *testing.T) {
 	if got := an5.NormalizeSqliteDsn("sqlite:///:memory:"); got != ":memory:" {
 		t.Fatalf("NormalizeSqliteDsn(sqlite:///:memory:) = %q", got)
 	}
+	if gotDsn, gotDialect := an5.NormalizeDsn("Data Source=:memory:"); gotDialect != an5.DialectSqlite || gotDsn != ":memory:" {
+		t.Fatalf("NormalizeDsn(Data Source=:memory:) = (%q, %v)", gotDsn, gotDialect)
+	}
+	if gotDsn, gotDialect := an5.NormalizeDsn("Data Source=./app.db;Mode=ReadWrite"); gotDialect != an5.DialectSqlite || gotDsn != "./app.db" {
+		t.Fatalf("NormalizeDsn(Data Source=./app.db) = (%q, %v)", gotDsn, gotDialect)
+	}
+	if gotDsn, gotDialect := an5.NormalizeDsn("app.sqlite3?cache=shared"); gotDialect != an5.DialectSqlite || gotDsn != "app.sqlite3?cache=shared" {
+		t.Fatalf("NormalizeDsn(app.sqlite3?cache=shared) = (%q, %v)", gotDsn, gotDialect)
+	}
+	if _, gotDialect := an5.NormalizeDsn("Data Source=sqlhost,1433;Initial Catalog=app"); gotDialect != an5.DialectMssql {
+		t.Fatalf("Data Source=sqlhost dialect = %v, want mssql", gotDialect)
+	}
+	if gotDsn, gotDialect := an5.NormalizeDsn("Host=pg.internal;Database=app;SSL Mode=Require"); gotDialect != an5.DialectPostgres || gotDsn != "postgres://pg.internal/app?sslmode=require" {
+		t.Fatalf("NormalizeDsn(PG ADO) = (%q, %v)", gotDsn, gotDialect)
+	}
+	if gotDsn, gotDialect := an5.NormalizeDsn("Server=my.internal;Database=app;Uid=root;Pwd=pw;AllowPublicKeyRetrieval=True"); gotDialect != an5.DialectMysql || gotDsn != "root:pw@tcp(my.internal:3306)/app?AllowPublicKeyRetrieval=True&parseTime=true" {
+		t.Fatalf("NormalizeDsn(MySQL ADO) = (%q, %v)", gotDsn, gotDialect)
+	}
 	if got := an5.NormalizePostgresDsn("postgresql://alice:s%40cret@db.internal:5433/app?sslmode=require"); got != "postgres://alice:s%40cret@db.internal:5433/app?sslmode=require" {
 		t.Fatalf("NormalizePostgresDsn = %q", got)
 	}
