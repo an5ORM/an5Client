@@ -7,7 +7,7 @@ import (
 
 // EmbeddingConfig - Embedding provider configuration. Stores API keys and model settings for RAG features.
 type EmbeddingConfig struct {
-	Id string `json:"id" db:"id"`
+	Id string `json:"id" db:"id" pk:"true"`
 	Provider string `json:"provider" db:"provider"`
 	ApiKey string `json:"apiKey" db:"api_key"`
 	Model *string `json:"model,omitempty" db:"model"`

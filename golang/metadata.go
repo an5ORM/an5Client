@@ -49,6 +49,26 @@ var ModelPrimaryKeys = map[string]string{
 	"orders": "id",
 }
 
+// ModelPrimaryKeyIsString reports whether a model's primary key column uses a string SQL type.
+var ModelPrimaryKeyIsString = map[string]bool{
+	"EmbeddingConfig": true,
+	"embeddingConfig": true,
+	"EmbeddingConfigs": true,
+	"embeddingConfigs": true,
+	"LlmConfig": true,
+	"llmConfig": true,
+	"LlmConfigs": true,
+	"llmConfigs": true,
+	"User": true,
+	"user": true,
+	"Users": true,
+	"users": true,
+	"Order": true,
+	"order": true,
+	"Orders": true,
+	"orders": true,
+}
+
 // ModelFields tracks scalar field names and snake_case column names per model.
 var ModelFields = map[string]map[string]bool{
 	"EmbeddingConfig": {"id": true, "provider": true, "apiKey": true, "api_key": true, "model": true, "endpoint": true, "isActive": true, "is_active": true, "createdAt": true, "created_at": true, "updatedAt": true, "updated_at": true},

@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"database/sql"
+	"database/sql/driver"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	_ "github.com/microsoft/go-mssqldb"
 	_ "modernc.org/sqlite"
+	"io"
 	"os"
 	"strings"
 	"testing"
@@ -624,6 +626,45 @@ func runLiveClientSuite(t *testing.T, label, connStr string, expectedDialect an5
 		t.Fatalf("%s count after tx rollback=%d err=%v", label, cnt, err)
 	}
 
+	// Verify DB-generated auto-increment PK and empty DEFAULT VALUES inserts live across dialects.
+	autoTbl := "an5_go_cli_auto_" + suffix
+	qAuto := q(autoTbl)
+	autoPKDef := "seq SERIAL PRIMARY KEY"
+	autoColDef := "label VARCHAR(64) NOT NULL DEFAULT 'anon'"
+	if dialect == an5.DialectMysql {
+		autoPKDef = "seq INT AUTO_INCREMENT PRIMARY KEY"
+	} else if dialect == an5.DialectMssql {
+		autoPKDef = "seq INT IDENTITY(1,1) PRIMARY KEY"
+		autoColDef = "label NVARCHAR(64) NOT NULL DEFAULT 'anon'"
+	}
+	if _, err := db.ExecContext(ctx, fmt.Sprintf("CREATE TABLE %s (%s, %s)", qAuto, autoPKDef, autoColDef)); err != nil {
+		t.Fatalf("%s create auto table: %v", label, err)
+	}
+	defer func() {
+		if dialect == an5.DialectMssql {
+			_, _ = db.ExecContext(ctx, fmt.Sprintf("IF OBJECT_ID('%s', 'U') IS NOT NULL DROP TABLE %s", autoTbl, qAuto))
+		} else {
+			_, _ = db.ExecContext(ctx, "DROP TABLE IF EXISTS "+qAuto)
+		}
+	}()
+	type LiveAutoItem struct {
+		Seq   int    `db:"seq" pk:"true"`
+		Label string `db:"label"`
+	}
+	autoClient := an5.NewTableClient[LiveAutoItem](db, autoTbl, dialect)
+	emptyAuto, err := autoClient.Create(ctx, &LiveAutoItem{})
+	if err != nil || emptyAuto == nil || emptyAuto.Seq != 1 || emptyAuto.Label != "anon" {
+		t.Fatalf("%s live empty auto create=%+v err=%v", label, emptyAuto, err)
+	}
+	repeat1, err := autoClient.Create(ctx, &LiveAutoItem{Label: "Repeat"})
+	if err != nil || repeat1 == nil || repeat1.Seq != 2 {
+		t.Fatalf("%s live repeat1 auto create=%+v err=%v", label, repeat1, err)
+	}
+	repeat2, err := autoClient.Create(ctx, &LiveAutoItem{Label: "Repeat"})
+	if err != nil || repeat2 == nil || repeat2.Seq != 3 || repeat2.Label != "Repeat" {
+		t.Fatalf("%s live repeat2 auto create=%+v err=%v", label, repeat2, err)
+	}
+
 	if deleted, err := client.Order.DeleteMany(ctx, nil); err != nil || deleted != 4 {
 		t.Fatalf("%s DeleteMany orders=%d err=%v", label, deleted, err)
 	}
@@ -632,5 +673,282 @@ func runLiveClientSuite(t *testing.T, label, connStr string, expectedDialect an5
 	}
 	if deleted, err := client.User.DeleteMany(ctx, nil); err != nil || deleted != 3 {
 		t.Fatalf("%s DeleteMany users=%d err=%v", label, deleted, err)
+	}
+}
+
+func TestGeneratedClientAutoIncrementAndDefaultCreateSQLite(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+
+	if _, err := db.Exec(`
+		CREATE TABLE auto_items (
+			seq INTEGER PRIMARY KEY AUTOINCREMENT,
+			label TEXT NOT NULL DEFAULT 'anon',
+			payload BLOB
+		);
+		CREATE TABLE users (
+			id TEXT PRIMARY KEY,
+			email TEXT UNIQUE NOT NULL,
+			name TEXT,
+			created_at DATETIME NOT NULL
+		);
+	`); err != nil {
+		t.Fatal(err)
+	}
+
+	type AutoItem struct {
+		Seq     int    `db:"seq" pk:"true"`
+		Label   string `db:"label"`
+		Payload []byte `db:"payload"`
+	}
+
+	items := an5.NewTableClient[AutoItem](db, "auto_items", an5.DialectSqlite)
+	ctx := context.Background()
+
+	emptyIn := AutoItem{}
+	created1, err := items.Create(ctx, &emptyIn)
+	if err != nil {
+		t.Fatalf("empty default Create failed: %v", err)
+	}
+	if created1.Seq != 1 || emptyIn.Seq != 1 || created1.Label != "anon" {
+		t.Fatalf("unexpected first auto item: created=%+v in=%+v", created1, emptyIn)
+	}
+
+	created2, err := items.Create(ctx, &AutoItem{Label: "Repeat"})
+	if err != nil || created2.Seq != 2 || created2.Label != "Repeat" {
+		t.Fatalf("unexpected second auto item: created=%+v err=%v", created2, err)
+	}
+
+	created3, err := items.Create(ctx, &AutoItem{Label: "Repeat", Payload: []byte{1, 2, 3}})
+	if err != nil || created3.Seq != 3 || created3.Label != "Repeat" || len(created3.Payload) != 3 {
+		t.Fatalf("unexpected third auto item: created=%+v err=%v", created3, err)
+	}
+
+	explicit, err := items.Create(ctx, &AutoItem{Seq: 99, Label: "Explicit"})
+	if err != nil || explicit.Seq != 99 || explicit.Label != "Explicit" {
+		t.Fatalf("unexpected explicit id item: created=%+v err=%v", explicit, err)
+	}
+
+	afterExplicit, err := items.Create(ctx, &AutoItem{Label: "AfterExplicit"})
+	if err != nil || afterExplicit.Seq != 100 {
+		t.Fatalf("unexpected post-explicit item: created=%+v err=%v", afterExplicit, err)
+	}
+
+	client := an5.NewAn5DbContextWithConnStr(db, "sqlite")
+	now := time.Now().UTC()
+	autoUUIDUser := an5.User{Email: "auto-uuid@example.com", CreatedAt: now}
+	createdUser, err := client.User.Create(ctx, &autoUUIDUser)
+	if err != nil {
+		t.Fatalf("string auto-UUID Create failed: %v", err)
+	}
+	if createdUser.Id == "" || autoUUIDUser.Id != createdUser.Id || len(createdUser.Id) < 32 {
+		t.Fatalf("expected generated UUID id, got created=%+v input=%+v", createdUser, autoUUIDUser)
+	}
+
+	// Verify keyed Upsert updates only the matching primary key rather than row 1.
+	u1, err := client.User.Create(ctx, &an5.User{Id: "u_up1", Email: "up1@example.com", Name: an5.StringPtr("First"), CreatedAt: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.User.Create(ctx, &an5.User{Id: "u_up2", Email: "up2@example.com", Name: an5.StringPtr("Second"), CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	upserted, err := client.User.Upsert(ctx, &an5.User{Id: "u_up2", Email: "up2@example.com", Name: an5.StringPtr("Updated2"), CreatedAt: now})
+	if err != nil || upserted == nil || upserted.Name == nil || *upserted.Name != "Updated2" {
+		t.Fatalf("Upsert update=%+v err=%v", upserted, err)
+	}
+	firstStill, err := client.User.FindUnique(ctx, &an5.UserFindUniqueArgs{Where: &an5.UserWhereInput{Id: &an5.StringFilter{Equals: an5.StringPtr(u1.Id)}}})
+	if err != nil || firstStill == nil || firstStill.Name == nil || *firstStill.Name != "First" {
+		t.Fatalf("Upsert touched unrelated row: got=%+v err=%v", firstStill, err)
+	}
+}
+
+type mockExecRecord struct {
+	sql  string
+	args []driver.Value
+}
+
+type mockSqlState struct {
+	records   []mockExecRecord
+	onQuery   func(sql string, args []driver.Value) ([]string, [][]driver.Value, error)
+	onExec    func(sql string, args []driver.Value) (driver.Result, error)
+}
+
+type mockSqlConnector struct{ state *mockSqlState }
+
+func (c mockSqlConnector) Connect(context.Context) (driver.Conn, error) {
+	return &mockSqlConn{state: c.state}, nil
+}
+func (c mockSqlConnector) Driver() driver.Driver { return nil }
+
+type mockSqlConn struct{ state *mockSqlState }
+
+func (c *mockSqlConn) Prepare(string) (driver.Stmt, error) { return nil, errors.New("unused") }
+func (c *mockSqlConn) Close() error                       { return nil }
+func (c *mockSqlConn) Begin() (driver.Tx, error)          { return nil, errors.New("unused") }
+func (c *mockSqlConn) QueryContext(_ context.Context, query string, args []driver.NamedValue) (driver.Rows, error) {
+	vals := make([]driver.Value, len(args))
+	for i, a := range args {
+		vals[i] = a.Value
+	}
+	c.state.records = append(c.state.records, mockExecRecord{sql: query, args: vals})
+	cols, rows, err := c.state.onQuery(query, vals)
+	if err != nil {
+		return nil, err
+	}
+	return &mockSqlRows{cols: cols, rows: rows}, nil
+}
+func (c *mockSqlConn) ExecContext(_ context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
+	vals := make([]driver.Value, len(args))
+	for i, a := range args {
+		vals[i] = a.Value
+	}
+	c.state.records = append(c.state.records, mockExecRecord{sql: query, args: vals})
+	if c.state.onExec != nil {
+		return c.state.onExec(query, vals)
+	}
+	return driver.RowsAffected(1), nil
+}
+
+type mockSqlRows struct {
+	cols []string
+	rows [][]driver.Value
+	idx  int
+}
+
+func (r *mockSqlRows) Columns() []string { return r.cols }
+func (r *mockSqlRows) Close() error      { return nil }
+func (r *mockSqlRows) Next(dest []driver.Value) error {
+	if r.idx >= len(r.rows) {
+		return io.EOF
+	}
+	copy(dest, r.rows[r.idx])
+	r.idx++
+	return nil
+}
+
+type mockInsertResult struct{ lastID int64 }
+
+func (r mockInsertResult) LastInsertId() (int64, error) { return r.lastID, nil }
+func (r mockInsertResult) RowsAffected() (int64, error) { return 1, nil }
+
+func TestGeneratedClientCreateDialectContracts(t *testing.T) {
+	type MockAutoItem struct {
+		Seq   int    `db:"seq" pk:"true"`
+		Label string `db:"label"`
+	}
+	ctx := context.Background()
+
+	// 1. PostgreSQL: DEFAULT VALUES + RETURNING *
+	pgState := &mockSqlState{
+		onQuery: func(q string, _ []driver.Value) ([]string, [][]driver.Value, error) {
+			if strings.Contains(q, "DEFAULT VALUES RETURNING *") {
+				return []string{"seq", "label"}, [][]driver.Value{{int64(16), "anon"}}, nil
+			}
+			return []string{"seq", "label"}, [][]driver.Value{{int64(17), "Ada"}}, nil
+		},
+	}
+	pgDB := sql.OpenDB(mockSqlConnector{state: pgState})
+	defer pgDB.Close()
+	pgClient := an5.NewTableClient[MockAutoItem](pgDB, "auto_items", an5.DialectPostgres)
+
+	pgEmpty, err := pgClient.Create(ctx, &MockAutoItem{})
+	if err != nil || pgEmpty.Seq != 16 {
+		t.Fatalf("pg empty create=%+v err=%v", pgEmpty, err)
+	}
+	if pgState.records[0].sql != `INSERT INTO "auto_items" DEFAULT VALUES RETURNING *` {
+		t.Fatalf("unexpected pg empty sql: %s", pgState.records[0].sql)
+	}
+	pgNamed, err := pgClient.Create(ctx, &MockAutoItem{Label: "Ada"})
+	if err != nil || pgNamed.Seq != 17 {
+		t.Fatalf("pg named create=%+v err=%v", pgNamed, err)
+	}
+	if pgState.records[1].sql != `INSERT INTO "auto_items" ("label") VALUES ($1) RETURNING *` {
+		t.Fatalf("unexpected pg named sql: %s", pgState.records[1].sql)
+	}
+
+	// 2. MSSQL: OUTPUT INSERTED.* and trigger-table fallback
+	mssqlState := &mockSqlState{
+		onQuery: func(q string, _ []driver.Value) ([]string, [][]driver.Value, error) {
+			if strings.Contains(q, "OUTPUT INSERTED.*") && strings.Contains(q, "DEFAULT VALUES") {
+				return []string{"seq", "label"}, [][]driver.Value{{int64(41), "anon"}}, nil
+			}
+			if strings.Contains(q, "OUTPUT INSERTED.*") {
+				return nil, nil, errors.New("The target table 'auto_items' cannot have any enabled triggers if the statement contains an OUTPUT clause without an into clause.")
+			}
+			return []string{"seq", "label"}, [][]driver.Value{{int64(77), "TriggerUser"}}, nil
+		},
+	}
+	mssqlDB := sql.OpenDB(mockSqlConnector{state: mssqlState})
+	defer mssqlDB.Close()
+	mssqlClient := an5.NewTableClient[MockAutoItem](mssqlDB, "auto_items", an5.DialectMssql)
+
+	mssqlEmpty, err := mssqlClient.Create(ctx, &MockAutoItem{})
+	if err != nil || mssqlEmpty.Seq != 41 {
+		t.Fatalf("mssql empty create=%+v err=%v", mssqlEmpty, err)
+	}
+	if mssqlState.records[0].sql != `INSERT INTO [auto_items] OUTPUT INSERTED.* DEFAULT VALUES` {
+		t.Fatalf("unexpected mssql empty sql: %s", mssqlState.records[0].sql)
+	}
+	mssqlTrigger, err := mssqlClient.Create(ctx, &MockAutoItem{Label: "TriggerUser"})
+	if err != nil || mssqlTrigger.Seq != 77 {
+		t.Fatalf("mssql trigger fallback create=%+v err=%v", mssqlTrigger, err)
+	}
+	if mssqlState.records[2].sql != `INSERT INTO [auto_items] ([label]) VALUES (@p1)` {
+		t.Fatalf("unexpected mssql fallback exec sql: %s", mssqlState.records[2].sql)
+	}
+	if mssqlState.records[3].sql != `SELECT TOP (1) * FROM [auto_items] WHERE [label] = @p1 ORDER BY [seq] DESC` {
+		t.Fatalf("unexpected mssql fallback select sql: %s", mssqlState.records[3].sql)
+	}
+
+	// Non-trigger MSSQL errors must propagate instead of falling back.
+	errState := &mockSqlState{
+		onQuery: func(string, []driver.Value) ([]string, [][]driver.Value, error) {
+			return nil, nil, errors.New("Violation of UNIQUE KEY constraint")
+		},
+	}
+	errDB := sql.OpenDB(mockSqlConnector{state: errState})
+	defer errDB.Close()
+	if _, err := an5.NewTableClient[MockAutoItem](errDB, "auto_items", an5.DialectMssql).Create(ctx, &MockAutoItem{Label: "Dup"}); err == nil {
+		t.Fatal("expected non-trigger MSSQL error to propagate")
+	}
+
+	// 3. MySQL: () VALUES () and LastInsertId lookup
+	mysqlState := &mockSqlState{
+		onExec: func(q string, _ []driver.Value) (driver.Result, error) {
+			if strings.Contains(q, "() VALUES ()") {
+				return mockInsertResult{lastID: 0}, nil
+			}
+			return mockInsertResult{lastID: 88}, nil
+		},
+		onQuery: func(q string, args []driver.Value) ([]string, [][]driver.Value, error) {
+			if len(args) == 1 && args[0] == int64(88) {
+				return []string{"seq", "label"}, [][]driver.Value{{int64(88), "Grace"}}, nil
+			}
+			return []string{"seq", "label"}, [][]driver.Value{{int64(5), "anon"}}, nil
+		},
+	}
+	mysqlDB := sql.OpenDB(mockSqlConnector{state: mysqlState})
+	defer mysqlDB.Close()
+	mysqlClient := an5.NewTableClient[MockAutoItem](mysqlDB, "auto_items", an5.DialectMysql)
+
+	mysqlEmpty, err := mysqlClient.Create(ctx, &MockAutoItem{})
+	if err != nil || mysqlEmpty.Seq != 5 {
+		t.Fatalf("mysql empty create=%+v err=%v", mysqlEmpty, err)
+	}
+	if mysqlState.records[0].sql != "INSERT INTO `auto_items` () VALUES ()" ||
+		mysqlState.records[1].sql != "SELECT * FROM `auto_items` ORDER BY `seq` DESC LIMIT 1" {
+		t.Fatalf("unexpected mysql empty queries: %+v", mysqlState.records)
+	}
+	mysqlNamed, err := mysqlClient.Create(ctx, &MockAutoItem{Label: "Grace"})
+	if err != nil || mysqlNamed.Seq != 88 {
+		t.Fatalf("mysql named create=%+v err=%v", mysqlNamed, err)
+	}
+	if mysqlState.records[3].sql != "SELECT * FROM `auto_items` WHERE `seq` = ? LIMIT 1" {
+		t.Fatalf("unexpected mysql lastInsertId query: %s", mysqlState.records[3].sql)
 	}
 }

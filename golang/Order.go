@@ -7,7 +7,7 @@ import (
 
 // Order - Represents a customer order in the system.
 type Order struct {
-	Id string `json:"id" db:"id"`
+	Id string `json:"id" db:"id" pk:"true"`
 	UserId string `json:"userId" db:"user_id"`
 	Total int `json:"total" db:"total"`
 	CreatedAt time.Time `json:"createdAt" db:"created_at"`

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- **Regenerated Go client `TableClient[T].Create()`, `Delete()`, and `Upsert()` DB-generated / auto-increment PK parity (`golang/`, `test/golang-runtime/client_test.go`)** — regenerated the Go models (`pk:"true"` struct tags), `metadata.go` (`ModelPrimaryKeyIsString`), and `client.go` so `Create()` generates UUIDs for omitted string keys, supports `DEFAULT VALUES` / `() VALUES ()` inserts, retrieves DB-generated keys and server defaults via `RETURNING *` / `OUTPUT INSERTED.*` (with trigger-table fallback) / `LastInsertId()` / `ORDER BY <id> DESC` fallback, and `Upsert()` queries by resolved primary key rather than `FindUnique(ctx, nil)`; added SQLite, `database/sql/driver` dialect contract, and live PostgreSQL/MySQL/SQL Server tests in `test/golang-runtime/client_test.go`.
 - **Regenerated `.NET` client `An5Provider.Detect()` SQL Server `Data Source=...` parity (`dotnet/An5DbContext.cs`, `test/dotnet/Program.cs`)** — regenerated the `.NET` client with `IsSqliteDataSource()` so SQL Server `Data Source=sqlhost,1433;Initial Catalog=app` strings resolve to `An5Dialect.Mssql` rather than `Sqlite`, alongside `file:...?` and PostgreSQL `Port=5432` detection.
 
 ### Added
