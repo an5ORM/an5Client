@@ -262,9 +262,24 @@ public final class An5ClientSqliteRuntime {
         db.getOrder().groupBy(new An5OrmTypes.OrderGroupBy().by("userId").having(invalidHaving));
       });
 
-      // delete / deleteMany()
-      User deleted = db.getUser().delete(Collections.singletonMap("id", "u4"));
+      // delete / deleteMany() + upsert/delete projection overloads
+      User upsertedProjected = db.getUser().upsert(
+          Collections.singletonMap("id", "u4"),
+          new User().withId("u4").withEmail("dave@example.com").withName("Dave"),
+          new User().withName("Dave Projected"),
+          new An5Query().select("id", "name"));
+      checkEquals("upsert with select sets name", upsertedProjected.getName(), "Dave Projected");
+      check("upsert with select omits unselected email", upsertedProjected.getEmail() == null);
+
+      checkThrowsIllegalArgument("empty delete filter rejected", () -> {
+        db.getUser().delete(Collections.emptyMap());
+      });
+      User deleted = db.getUser().delete(
+          Collections.singletonMap("id", "u4"),
+          new An5Query().select("id", "email"));
       checkEquals("delete returns removed user", deleted.getId(), "u4");
+      checkEquals("delete with select preserves selected email", deleted.getEmail(), "dave@example.com");
+      check("delete with select omits unselected name", deleted.getName() == null);
       checkEquals("deleteMany() clears remaining users", db.getUser().deleteMany(), 3);
       checkEquals("count() after deleteMany()", db.getUser().count(), 0L);
     } catch (SQLException e) {

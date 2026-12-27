@@ -240,9 +240,26 @@ object An5ClientSqliteRuntime {
                 )
             }
 
-            // delete / deleteMany
-            val deleted = db.user.delete(mapOf("id" to "u4"))
+            // delete / deleteMany + upsert/delete projection overloads
+            val upsertedProjected = db.user.upsert(
+                mapOf("id" to "u4"),
+                User(id = "u4", email = "dave@example.com", name = "Dave"),
+                User(name = "Dave Projected"),
+            ) {
+                select("id", "name")
+            }
+            checkEquals("upsert with select sets name", upsertedProjected.name, "Dave Projected")
+            check("upsert with select omits unselected email", upsertedProjected.email == null)
+
+            checkThrowsIllegalArgument("empty delete filter rejected") {
+                db.user.delete(emptyMap())
+            }
+            val deleted = db.user.delete(mapOf("id" to "u4")) {
+                select("id", "email")
+            }
             checkEquals("delete returns removed user", deleted?.id, "u4")
+            checkEquals("delete with select preserves email", deleted?.email, "dave@example.com")
+            check("delete with select omits name", deleted?.name == null)
             checkEquals("deleteMany clears remaining users", db.user.deleteMany(), 3)
             checkEquals("count after deleteMany", db.user.count(), 0L)
         }

@@ -84,6 +84,14 @@ assert.ok(javaModelClient.includes('public T findFirst()'), 'Expected Java Model
 assert.ok(javaModelClient.includes('public long count()'), 'Expected Java ModelClient no-arg count() overload');
 assert.ok(javaModelClient.includes('public int createMany(List<T> values)'), 'Expected Java ModelClient createMany(values) overload');
 assert.ok(javaModelClient.includes('public int deleteMany()'), 'Expected Java ModelClient no-arg deleteMany() overload');
+assert.ok(javaModelClient.includes('public T delete(Map<String, Object> where, An5Query query)'), 'Expected Java ModelClient delete(where, query) overload');
+assert.ok(javaModelClient.includes('public T upsert(Map<String, Object> where, T create, T update, An5Query query)'), 'Expected Java ModelClient upsert(where, create, update, query) overload');
+const kotlinDb = fs.readFileSync(path.join(root, 'kotlin', 'An5Db.kt'), 'utf8');
+assert.ok(kotlinDb.includes('fun delete(filter: Where, block: QueryBuilder.() -> Unit): T?'), 'Expected Kotlin ModelClient delete(filter, block) overload');
+assert.ok(kotlinDb.includes('fun upsert(filter: Where, create: T, update: T, block: QueryBuilder.() -> Unit): T'), 'Expected Kotlin ModelClient upsert(filter, create, update, block) overload');
+const swiftDb = fs.readFileSync(path.join(root, 'swift', 'Sources', 'An5Client', 'An5Db.swift'), 'utf8');
+assert.ok(swiftDb.includes('public func delete(filter: Where, query: Query) throws -> T?'), 'Expected Swift ModelClient delete(filter:query:) overload');
+assert.ok(swiftDb.includes('public func upsert(filter: Where, create: T, update: T, query: Query) throws -> T'), 'Expected Swift ModelClient upsert(filter:create:update:query:) overload');
 const javaViewClient = fs.readFileSync(path.join(root, 'java', 'ViewClient.java'), 'utf8');
 assert.ok(javaViewClient.includes('public List<T> findMany(Map<String, Object> where)'), 'Expected Java ViewClient findMany(where) overload');
 assert.ok(javaViewClient.includes('public T findFirst()'), 'Expected Java ViewClient no-arg findFirst() overload');

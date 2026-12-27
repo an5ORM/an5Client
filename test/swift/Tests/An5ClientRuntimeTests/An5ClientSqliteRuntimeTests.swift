@@ -150,9 +150,24 @@ final class An5ClientSqliteRuntimeTests: XCTestCase {
             An5Orm.OrderGroupBy().by("userId").having(badHaving)
         ))
 
-        // delete / deleteMany
-        let deleted = try db.user.delete(filter: ["id": "u4"])
+        // delete / deleteMany + upsert/delete projection overloads
+        let upsertedProjected = try db.user.upsert(
+            filter: ["id": "u4"],
+            create: User(id: "u4", email: "dave@example.com", name: "Dave"),
+            update: User(name: "Dave Projected"),
+            query: Query(select: ["id", "name"])
+        )
+        XCTAssertEqual(upsertedProjected.name, "Dave Projected")
+        XCTAssertNil(upsertedProjected.email)
+
+        XCTAssertThrowsError(try db.user.delete(filter: [:]))
+        let deleted = try db.user.delete(
+            filter: ["id": "u4"],
+            query: Query(select: ["id", "email"])
+        )
         XCTAssertEqual(deleted?.id, "u4")
+        XCTAssertEqual(deleted?.email, "dave@example.com")
+        XCTAssertNil(deleted?.name)
         XCTAssertEqual(try db.user.deleteMany(), 3)
         XCTAssertEqual(try db.user.count(), 0)
 
