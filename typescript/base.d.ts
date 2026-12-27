@@ -107,15 +107,41 @@ export declare namespace An5 {
 export interface TableClient<T, WhereInput = any, _Select = any, Include = any, CreateInput = any, UpdateInput = any, FindManyArgs = any, FindFirstArgs = any, FindUniqueArgs = any, CreateArgs = any, UpdateArgs = any, UpsertArgs = any, DeleteArgs = any, AggregateArgs = any, GroupByArgs = any> {
     findMany(args?: FindManyArgs): Promise<T[]>;
     vectorSearch(args: {
-        vector: number[];
+        vector?: number[];
+        text?: string;
         take?: number;
         where?: WhereInput;
         include?: Include;
         vectorField?: string;
         distanceMetric?: 'cosine' | 'euclidean' | 'dot';
+        vectorElementType?: 'float32' | 'float16' | 'uint8';
+        vectorStrategy?: 'auto' | 'sqlite-vec' | 'udf' | 'sql' | 'memory';
+        collection?: string;
+        namespace?: string;
+        efSearch?: number;
+        maxDistance?: number;
+        includeText?: boolean;
+        rerank?: boolean;
+        rerankingMethod?: string;
+        rerankLambda?: number;
+        rerankWeights?: Record<string, number>;
+        alpha?: number;
+        rrfK?: number;
     }): Promise<(T & {
         distance: number;
     })[]>;
+    indexVectors(args?: {
+        vectorField?: string;
+        textField?: string;
+        where?: WhereInput;
+        take?: number;
+        batchSize?: number;
+        collection?: string;
+        namespace?: string;
+        upsert?: boolean;
+    }): Promise<{
+        indexed: number;
+    }>;
     findFirst(args?: FindFirstArgs): Promise<T | null>;
     findUnique(args?: FindUniqueArgs): Promise<T | null>;
     count(args?: {
@@ -154,12 +180,26 @@ export interface TableClient<T, WhereInput = any, _Select = any, Include = any, 
 export interface ViewClient<T, WhereInput = any, _Select = any, Include = any, FindManyArgs = any, FindFirstArgs = any, FindUniqueArgs = any, AggregateArgs = any, GroupByArgs = any> {
     findMany(args?: FindManyArgs): Promise<T[]>;
     vectorSearch(args: {
-        vector: number[];
+        vector?: number[];
+        text?: string;
         take?: number;
         where?: WhereInput;
         include?: Include;
         vectorField?: string;
         distanceMetric?: 'cosine' | 'euclidean' | 'dot';
+        vectorElementType?: 'float32' | 'float16' | 'uint8';
+        vectorStrategy?: 'auto' | 'sqlite-vec' | 'udf' | 'sql' | 'memory';
+        collection?: string;
+        namespace?: string;
+        efSearch?: number;
+        maxDistance?: number;
+        includeText?: boolean;
+        rerank?: boolean;
+        rerankingMethod?: string;
+        rerankLambda?: number;
+        rerankWeights?: Record<string, number>;
+        alpha?: number;
+        rrfK?: number;
     }): Promise<(T & {
         distance: number;
     })[]>;

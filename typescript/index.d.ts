@@ -111,6 +111,13 @@ export declare class An5Client {
     $queryRawUnsafe<R = any>(_query: string, ..._values: any[]): Promise<R>;
     $executeRaw<_T = any>(_queryParts: TemplateStringsArray | string, ..._values: any[]): Promise<any>;
     $executeRawUnsafe(_query: string, ..._values: any[]): Promise<number>;
+    $vectorHealth(): Promise<{
+        ok: boolean;
+        provider?: string;
+        endpoint?: string;
+        error?: string;
+        [key: string]: any;
+    }>;
     EmbeddingConfig: EmbeddingConfigTypes.EmbeddingConfigTableClient;
     embeddingConfig: EmbeddingConfigTypes.EmbeddingConfigTableClient;
     EmbeddingConfigs: EmbeddingConfigTypes.EmbeddingConfigTableClient;

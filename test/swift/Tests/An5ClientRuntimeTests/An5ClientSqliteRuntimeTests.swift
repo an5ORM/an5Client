@@ -179,5 +179,47 @@ final class An5ClientSqliteRuntimeTests: XCTestCase {
             let rows = try connDb.query("SELECT id FROM probe")
             XCTAssertEqual(rows.count, 1)
         }
+
+        // Generated Swift client external VectorStore parity
+        let recorded = LockBox()
+        let transport: VectorHttpTransport = { method, url, _, body, _ in
+            let bodyStr = body.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+            recorded.append("\(method) \(url) \(bodyStr)")
+            if url.hasSuffix("/health") {
+                return (200, Data("{\"status\":\"ok\"}".utf8))
+            }
+            if url.hasSuffix("/search") {
+                return (200, Data("{\"results\":[{\"id\":\"User:su2\",\"distance\":0.01,\"metadata\":{\"an5Id\":\"su2\",\"an5Model\":\"User\"}},{\"id\":\"User:su1\",\"distance\":0.25,\"metadata\":{\"an5Id\":\"su1\",\"an5Model\":\"User\"}}]}".utf8))
+            }
+            return (200, Data("{\"added\":2}".utf8))
+        }
+        let store = try HttpVectorStoreClient.fromConnectionString("nbase://mock:1307?collection=base_swift", transport: transport)
+        try db.execute("ALTER TABLE users ADD COLUMN embedding TEXT")
+        try db.execute("INSERT INTO users (id, email, name, embedding) VALUES ('su1', 'su1@example.com', 'SwOne', '[1,0]'), ('su2', 'su2@example.com', 'SwTwo', '[0,1]')")
+        db.withVectorStore(store)
+        XCTAssertFalse(db.isVectorStoreOnly)
+        XCTAssertEqual(db.vectorHealth()["ok"] as? Bool, true)
+        XCTAssertEqual(try db.user.indexVectors(vectorField: "embedding", collection: "col_swift", namespace: "ns_swift"), 2)
+        let swiftHits = try db.user.vectorSearch([0.0, 1.0], take: 2, vectorField: "embedding", collection: "col_swift", namespace: "ns_swift")
+        XCTAssertEqual(swiftHits.map(\.id), ["su2", "su1"])
+        XCTAssertTrue(recorded.snapshot().contains(where: { $0.contains("/col_swift/search") }))
+
+        let autoVec = try An5Db(connectionString: "nbase://localhost:1307?collection=docs_v2")
+        XCTAssertTrue(autoVec.isVectorStoreOnly)
+    }
+}
+
+private final class LockBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [String] = []
+    func append(_ value: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        items.append(value)
+    }
+    func snapshot() -> [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return items
     }
 }

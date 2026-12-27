@@ -45,6 +45,13 @@ class GeneratedClientRuntime(unittest.TestCase):
             self.assertEqual(client.user.update_many(None, {"name": "Updated"})["count"], 3)
             self.assertEqual(client.user.delete_many()["count"], 3)
             self.assertEqual(client.user.count(), 0)
+            self.assertFalse(client.vector_store_only)
+            self.assertEqual(client.vector_health()["ok"], False)
+
+        vec_only = An5Client("qdrant://localhost:6333/docs")
+        self.assertTrue(vec_only.vector_store_only)
+        with self.assertRaises(RuntimeError):
+            vec_only.query_raw("SELECT 1")
 
     def test_typed_dataclasses_snake_case_keys_and_strict_validation(self):
         with tempfile.TemporaryDirectory(prefix="an5-client-python-") as directory:

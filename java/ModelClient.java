@@ -1,6 +1,7 @@
 // This file is auto-generated. Do not edit directly.
 package an5.client;
 
+import java.io.IOException;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -171,11 +172,41 @@ public final class ModelClient<T> {
     return table.groupBy(group == null ? new An5GroupBy() : group.toGroupBy());
   }
 
+  /** Indexes non-null relational vector rows into the attached external vector store. */
+  public int indexVectors() throws SQLException, IOException, InterruptedException {
+    return table.indexVectors();
+  }
+
+  /** Indexes matching relational vector rows into the attached external vector store in batches. */
+  public int indexVectors(
+      String vectorField,
+      Map<String, Object> where,
+      Integer take,
+      Integer batchSize,
+      String collection,
+      String namespace)
+      throws SQLException, IOException, InterruptedException {
+    return table.indexVectors(vectorField, where, take, batchSize, collection, namespace);
+  }
+
   /** The rows nearest a vector. */
   public List<T> vectorSearch(
       double[] vector, Integer take, Map<String, Object> where, String vectorField, String metric)
       throws SQLException {
-    return map(table.vectorSearch(vector, take, where, vectorField, metric));
+    return vectorSearch(vector, take, where, vectorField, metric, null, null);
+  }
+
+  /** The rows nearest a vector, with optional external collection and namespace overrides. */
+  public List<T> vectorSearch(
+      double[] vector,
+      Integer take,
+      Map<String, Object> where,
+      String vectorField,
+      String metric,
+      String collection,
+      String namespace)
+      throws SQLException {
+    return map(table.vectorSearch(vector, take, where, vectorField, metric, collection, namespace));
   }
 
   public List<T> vectorSearch(double[] vector, Integer take) throws SQLException {

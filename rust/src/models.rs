@@ -189,6 +189,10 @@ pub struct EmbeddingConfigVectorSearchArgs {
     pub vector_field: String,
     #[serde(default)]
     pub distance_metric: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub collection: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub namespace: Option<String>,
 }
 
 /// ORM-style args for EmbeddingConfig.update() / update_many().
@@ -505,6 +509,10 @@ pub struct LlmConfigVectorSearchArgs {
     pub vector_field: String,
     #[serde(default)]
     pub distance_metric: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub collection: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub namespace: Option<String>,
 }
 
 /// ORM-style args for LlmConfig.update() / update_many().
@@ -779,6 +787,10 @@ pub struct UserVectorSearchArgs {
     pub vector_field: String,
     #[serde(default)]
     pub distance_metric: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub collection: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub namespace: Option<String>,
 }
 
 /// ORM-style args for User.update() / update_many().
@@ -1029,6 +1041,10 @@ pub struct OrderVectorSearchArgs {
     pub vector_field: String,
     #[serde(default)]
     pub distance_metric: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub collection: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub namespace: Option<String>,
 }
 
 /// ORM-style args for Order.update() / update_many().

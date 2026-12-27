@@ -78,3 +78,13 @@ class An5Client:
 
     def transaction(self, fn: Callable) -> Any:
         return self.adapter.transaction(fn)
+
+    @property
+    def vector_store_only(self) -> bool:
+        return self.adapter.vector_store_only
+
+    def vector_store(self) -> Any:
+        return self.adapter.vector_store()
+
+    def vector_health(self) -> Dict[str, Any]:
+        return self.adapter.vector_health()

@@ -10,6 +10,7 @@ import an5.adapters.An5Aggregate;
 import an5.adapters.An5Query;
 import an5.adapters.base.Dialect;
 import an5.adapters.base.Metadata;
+import an5.adapters.vector.VectorStoreProvider;
 import an5.client.An5DbContext;
 import an5.client.An5Metadata;
 import an5.client.An5OrmTypes;
@@ -282,7 +283,39 @@ public final class An5ClientSqliteRuntime {
       check("delete with select omits unselected name", deleted.getName() == null);
       checkEquals("deleteMany() clears remaining users", db.getUser().deleteMany(), 3);
       checkEquals("count() after deleteMany()", db.getUser().count(), 0L);
-    } catch (SQLException e) {
+
+      // Generated client external VectorStore parity (sidecar + collection/namespace + vector-only)
+      db.executeRaw("ALTER TABLE users ADD COLUMN embedding TEXT");
+      db.executeRaw(
+          "INSERT INTO users (id, email, name, embedding) VALUES ('vu1', 'vu1@example.com', 'VecOne', '[1,0]'), ('vu2', 'vu2@example.com', 'VecTwo', '[0,1]')");
+      final java.util.List<String> vecUrls = new java.util.ArrayList<String>();
+      VectorStoreProvider sidecarStore = VectorStoreProvider.fromConnectionString(
+          "nbase://mock:1307?collection=base_users",
+          (method, url, headers, body, timeout) -> {
+            vecUrls.add(method + " " + url + " " + (body == null ? "" : body));
+            if (url.endsWith("/health")) return "{\"status\":\"ok\"}";
+            if (url.endsWith("/search")) {
+              return "{\"results\":[{\"id\":\"User:vu2\",\"distance\":0.02,\"metadata\":{\"an5Id\":\"vu2\",\"an5Model\":\"User\"}},{\"id\":\"User:vu1\",\"distance\":0.19,\"metadata\":{\"an5Id\":\"vu1\",\"an5Model\":\"User\"}}]}";
+            }
+            return "{\"added\":2}";
+          });
+      db.withVectorStore(sidecarStore);
+      checkEquals("sidecar vectorHealth ok", Boolean.TRUE, db.vectorHealth().get("ok"));
+      checkEquals("sidecar isVectorStoreOnly false", false, db.isVectorStoreOnly());
+      int indexedCount = db.getUser().indexVectors("embedding", null, 10, 50, "col_java", "ns_java");
+      checkEquals("generated ModelClient.indexVectors count", indexedCount, 2);
+      List<User> vecHits = db.getUser().vectorSearch(
+          new double[] {0.0, 1.0}, 2, null, "embedding", "cosine", "col_java", "ns_java");
+      checkEquals("generated ModelClient.vectorSearch hydrated count", vecHits.size(), 2);
+      checkEquals("generated ModelClient.vectorSearch rank 0", vecHits.get(0).getId(), "vu2");
+      checkEquals("generated ModelClient.vectorSearch rank 1", vecHits.get(1).getId(), "vu1");
+      check("generated vectorSearch forwarded collection override",
+          vecUrls.stream().anyMatch(u -> u.contains("/col_java/search")));
+
+      try (An5DbContext vecOnly = An5DbContext.createVector("qdrant://localhost:6333/docs")) {
+        checkEquals("An5DbContext.createVector vectorStoreOnly", true, vecOnly.isVectorStoreOnly());
+      }
+    } catch (Exception e) {
       throw new RuntimeException(e);
     }
   }

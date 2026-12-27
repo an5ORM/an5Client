@@ -4,14 +4,19 @@ use an5_client::models::{
     OrderAggregateArgs, OrderAggregateHavingInput, OrderCountAggregateFilter, OrderGroupByArgs,
     OrderNumericAggregateFilter, OrderOrderByInput, UserCreateInput, UserFindFirstArgs,
     UserFindManyArgs, UserFindUniqueArgs, UserUpdateArgs, UserUpdateInput, UserUpsertArgs,
-    UserWhereInput,
+    UserVectorSearchArgs, UserWhereInput,
 };
-use an5_adapters::{CountArgs, DeleteManyArgs, FindManyArgs};
-use serde_json::json;
+use an5_adapters::{
+    CountArgs, DeleteManyArgs, FindManyArgs, IndexVectorsArgs, VectorProviderError,
+    VectorProviderKind, VectorRecord, VectorResult, VectorSearchHit, VectorSearchOptions,
+    VectorStoreProvider,
+};
+use serde_json::{json, Value};
+use std::sync::{Arc, Mutex};
 
 #[tokio::test]
 async fn generated_client_sqlite_crud() {
-    sqlx::any::install_drivers(&[sqlx::sqlite::any::DRIVER]).unwrap();
+    let _ = sqlx::any::install_drivers(&[sqlx::sqlite::any::DRIVER]);
     let path = std::env::temp_dir().join(format!("an5-generated-rust-{}.sqlite",std::process::id()));
     let _ = std::fs::remove_file(&path);
     let client = An5Client::connect(&format!("sqlite:file:{}?mode=rwc",path.display())).await.unwrap();
@@ -314,4 +319,129 @@ async fn generated_client_sqlite_crud() {
     assert_eq!(Dialect::detect("sqlserver://host;database=app;port=5432"), Dialect::Mssql);
     assert_eq!(Dialect::detect("Server=my.internal;Database=app;AllowPublicKeyRetrieval=True"), Dialect::Mysql);
     assert_eq!(Dialect::detect("Host=pg.internal;Database=app;SSL Mode=Require"), Dialect::Postgres);
+}
+
+#[derive(Default)]
+struct RecordedClientVectorState {
+    upserts: Vec<(Option<String>, usize)>,
+    searches: Vec<(Option<String>, Option<String>)>,
+}
+
+struct MockClientVectorStore {
+    hits: Vec<VectorSearchHit>,
+    state: Mutex<RecordedClientVectorState>,
+}
+
+impl MockClientVectorStore {
+    fn new(hits: Vec<VectorSearchHit>) -> Self {
+        Self {
+            hits,
+            state: Mutex::new(RecordedClientVectorState::default()),
+        }
+    }
+}
+
+impl VectorStoreProvider for MockClientVectorStore {
+    fn provider(&self) -> VectorProviderKind {
+        VectorProviderKind::Qdrant
+    }
+
+    fn endpoint(&self) -> &str {
+        "http://mock-qdrant.local:6333"
+    }
+
+    fn health(&self) -> VectorResult<Value> {
+        Ok(json!({ "ok": true, "provider": "qdrant", "endpoint": self.endpoint() }))
+    }
+
+    fn upsert(&self, vectors: &[VectorRecord], collection: Option<&str>) -> VectorResult<usize> {
+        let mut st = self.state.lock().unwrap();
+        st.upserts.push((collection.map(str::to_string), vectors.len()));
+        Ok(vectors.len())
+    }
+
+    fn search(&self, _vector: &[f64], opts: &VectorSearchOptions) -> VectorResult<Vec<VectorSearchHit>> {
+        let mut st = self.state.lock().unwrap();
+        st.searches.push((opts.collection.clone(), opts.namespace.clone()));
+        if st.searches.len() > 999 {
+            return Err(VectorProviderError {
+                provider: "qdrant".into(),
+                status: Some(500),
+                message: "unreachable".into(),
+            });
+        }
+        Ok(self.hits.clone())
+    }
+
+    fn delete(&self, ids: &[String], _collection: Option<&str>) -> VectorResult<usize> {
+        Ok(ids.len())
+    }
+}
+
+#[tokio::test]
+async fn generated_client_external_vector_store_routing() {
+    let _ = sqlx::any::install_drivers(&[sqlx::sqlite::any::DRIVER]);
+    let vec_only = An5Client::connect_vector("qdrant://localhost:6333/docs").unwrap();
+    assert!(vec_only.is_vector_store_only());
+    assert!(vec_only.user().find_many(&UserFindManyArgs::default()).await.is_err());
+
+    let mock_only = Arc::new(MockClientVectorStore::new(vec![]));
+    let wrapped_only = An5Client::from_vector_store(mock_only.clone(), "qdrant://localhost:6333/docs");
+    assert!(wrapped_only.is_vector_store_only());
+    let vh = wrapped_only.vector_health().await.unwrap();
+    assert_eq!(vh["ok"].as_bool(), Some(true));
+
+    let path = std::env::temp_dir().join(format!("an5-gen-rust-vec-{}.sqlite", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let sidecar = An5Client::connect(&format!("sqlite:file:{}?mode=rwc", path.display())).await.unwrap();
+    assert!(!sidecar.is_vector_store_only());
+    sidecar.adapter().execute_raw(
+        "CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT, created_at TEXT, embedding TEXT)",
+        &[],
+    ).await.unwrap();
+    sidecar.adapter().execute_raw(
+        "INSERT INTO users (id, email, name, embedding) VALUES ('u1', 'v1@example.com', 'First', '[1,0,0]'), ('u2', 'v2@example.com', 'Second', '[0,1,0]')",
+        &[],
+    ).await.unwrap();
+
+    let mut meta_u2 = serde_json::Map::new();
+    meta_u2.insert("an5Id".into(), json!("u2"));
+    let mut meta_u1 = serde_json::Map::new();
+    meta_u1.insert("an5Id".into(), json!("u1"));
+    let store = Arc::new(MockClientVectorStore::new(vec![
+        VectorSearchHit { id: "User:u2".into(), distance: 0.05, metadata: Some(meta_u2), vector: None },
+        VectorSearchHit { id: "User:u1".into(), distance: 0.25, metadata: Some(meta_u1), vector: None },
+    ]));
+    let sidecar = sidecar.with_vector_store(store.clone());
+    assert_eq!(sidecar.vector_health().await.unwrap()["provider"].as_str(), Some("qdrant"));
+
+    let indexed = sidecar.user().index_vectors(&IndexVectorsArgs {
+        vector_field: "embedding".into(),
+        collection: Some("custom_users".into()),
+        namespace: Some("ns_rust".into()),
+        ..Default::default()
+    }).await.unwrap();
+    assert_eq!(indexed, 2);
+
+    let hits = sidecar.user().vector_search(&UserVectorSearchArgs {
+        vector: vec![0.0, 1.0, 0.0],
+        take: Some(2),
+        vector_field: "embedding".into(),
+        distance_metric: "cosine".into(),
+        collection: Some("custom_users".into()),
+        namespace: Some("ns_rust".into()),
+        ..Default::default()
+    }).await.unwrap();
+    assert_eq!(hits.len(), 2);
+    assert_eq!(hits[0].0.id.as_deref(), Some("u2"));
+    assert_eq!(hits[1].0.id.as_deref(), Some("u1"));
+
+    let state = store.state.lock().unwrap();
+    assert_eq!(state.upserts[0].0.as_deref(), Some("custom_users"));
+    assert_eq!(state.searches[0].0.as_deref(), Some("custom_users"));
+    assert_eq!(state.searches[0].1.as_deref(), Some("ns_rust"));
+    drop(state);
+
+    let _ = sidecar.adapter().disconnect().await;
+    let _ = std::fs::remove_file(path);
 }

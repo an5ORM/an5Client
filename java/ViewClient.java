@@ -1,6 +1,7 @@
 // This file is auto-generated. Do not edit directly.
 package an5.client;
 
+import java.io.IOException;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -83,7 +84,20 @@ public final class ViewClient<T> {
   public List<T> vectorSearch(
       double[] vector, Integer take, Map<String, Object> where, String vectorField, String metric)
       throws SQLException {
-    return map(view.vectorSearch(vector, take, where, vectorField, metric));
+    return vectorSearch(vector, take, where, vectorField, metric, null, null);
+  }
+
+  /** The rows nearest a vector, with optional external collection and namespace overrides. */
+  public List<T> vectorSearch(
+      double[] vector,
+      Integer take,
+      Map<String, Object> where,
+      String vectorField,
+      String metric,
+      String collection,
+      String namespace)
+      throws SQLException {
+    return map(view.vectorSearch(vector, take, where, vectorField, metric, collection, namespace));
   }
 
   public List<T> vectorSearch(double[] vector, Integer take) throws SQLException {

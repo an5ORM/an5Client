@@ -3,6 +3,7 @@ package an5.client.test
 import an5.adapters.Dialect
 import an5.adapters.Sort
 import an5.adapters.base.Metadata
+import an5.adapters.vector.VectorStoreProvider
 import an5.adapters.eq
 import an5.adapters.notOf
 import an5.adapters.orOf
@@ -262,6 +263,44 @@ object An5ClientSqliteRuntime {
             check("delete with select omits name", deleted?.name == null)
             checkEquals("deleteMany clears remaining users", db.user.deleteMany(), 3)
             checkEquals("count after deleteMany", db.user.count(), 0L)
+
+            // Generated Kotlin client external VectorStore parity
+            db.execute("ALTER TABLE users ADD COLUMN embedding TEXT")
+            db.execute(
+                "INSERT INTO users (id, email, name, embedding) VALUES ('ku1', 'ku1@example.com', 'KtOne', '[1,0]'), ('ku2', 'ku2@example.com', 'KtTwo', '[0,1]')",
+            )
+            val vecCalls = mutableListOf<String>()
+            val sidecarStore = VectorStoreProvider.fromConnectionString("nbase://mock:1307?collection=base_kt") { method, url, _, body, _ ->
+                vecCalls.add("$method $url ${body ?: ""}")
+                when {
+                    url.endsWith("/health") -> "{\"status\":\"ok\"}"
+                    url.endsWith("/search") -> "{\"results\":[{\"id\":\"User:ku2\",\"distance\":0.01,\"metadata\":{\"an5Id\":\"ku2\",\"an5Model\":\"User\"}},{\"id\":\"User:ku1\",\"distance\":0.22,\"metadata\":{\"an5Id\":\"ku1\",\"an5Model\":\"User\"}}]}"
+                    else -> "{\"added\":2}"
+                }
+            }
+            db.withVectorStore(sidecarStore)
+            checkEquals("kotlin vectorHealth ok", db.vectorHealth()["ok"], true)
+            checkEquals("kotlin isVectorStoreOnly false", db.isVectorStoreOnly, false)
+            checkEquals(
+                "kotlin ModelClient.indexVectors",
+                db.user.indexVectors(vectorField = "embedding", collection = "col_kt", namespace = "ns_kt"),
+                2,
+            )
+            val vecHits = db.user.vectorSearch(
+                doubleArrayOf(0.0, 1.0),
+                take = 2,
+                vectorField = "embedding",
+                collection = "col_kt",
+                namespace = "ns_kt",
+            )
+            checkEquals("kotlin vectorSearch hydrated count", vecHits.size, 2)
+            checkEquals("kotlin vectorSearch rank 0", vecHits[0].id, "ku2")
+            checkEquals("kotlin vectorSearch rank 1", vecHits[1].id, "ku1")
+            check("kotlin forwarded collection override", vecCalls.any { it.contains("/col_kt/search") })
+
+            An5Db(sidecarStore).use { vecOnly ->
+                checkEquals("kotlin An5Db(store) vectorStoreOnly", vecOnly.isVectorStoreOnly, true)
+            }
         }
     }
 
