@@ -114,9 +114,16 @@ assert.ok(dotnetDbContext.includes('Npgsql.NpgsqlConnection'), 'Expected .NET cl
 assert.ok(dotnetDbContext.includes('Microsoft.Data.Sqlite.SqliteConnection'), 'Expected .NET client to reach the SQLite provider');
 assert.ok(!dotnetDbContext.includes('using Microsoft.Data.SqlClient;'), 'Expected no direct SqlClient using, the client is dialect-driven');
 assert.ok(!dotnetDbContext.includes('System.Data.SqlClient'), 'Generated .NET client must not use System.Data.SqlClient');
+assert.ok(dotnetDbContext.includes('public sealed class NBaseVectorClient'), 'Expected .NET client NBaseVectorClient');
+assert.ok(dotnetDbContext.includes('public int IndexVectors('), 'Expected .NET TableClient IndexVectors');
+assert.ok(dotnetDbContext.includes('public List<T> VectorSearch(VectorSearchArgs args)'), 'Expected .NET TableClient VectorSearch(VectorSearchArgs)');
 assert.ok(dotnetTypes.includes('public new string Equals { get; set; }'), 'Expected .NET filters to hide object.Equals explicitly');
 
 const goClient = fs.readFileSync(path.join(root, 'golang', 'client.go'), 'utf8');
+assert.ok(goClient.includes('type VectorStoreProvider interface'), 'Expected Go VectorStoreProvider interface');
+assert.ok(goClient.includes('type NBaseVectorClient struct'), 'Expected Go NBaseVectorClient');
+assert.ok(goClient.includes('func (c *TableClient[T]) IndexVectors('), 'Expected Go TableClient IndexVectors');
+assert.ok(goClient.includes('IncludeText     bool'), 'Expected Go VectorSearchOptions IncludeText field');
 assert.ok(goClient.includes('direction := strings.ToUpper(fv.Elem().String())'), 'Expected safe Go SortOrder reflection');
 assert.ok(!goClient.includes('fv.Pointer()'), 'Go generated client must not convert reflect pointer to SortOrder');
 

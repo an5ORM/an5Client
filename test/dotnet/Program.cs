@@ -3,7 +3,13 @@ using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using An5Orm;
+using An5Orm.Entities;
 
 namespace SmokeTest
 {
@@ -20,6 +26,7 @@ namespace SmokeTest
     public class Doc
     {
         public string Id { get; set; }
+        public string Name { get; set; }
         public float[] Embedding { get; set; }
         public double Distance { get; set; }
     }
@@ -405,6 +412,124 @@ namespace SmokeTest
             Check("rollback took effect", ctx.Users.Count(), 2);
         }
 
+        private sealed class MockVectorHandler : HttpMessageHandler
+        {
+            public List<(string Method, string Url, string Auth, string Body)> Calls { get; } = new List<(string, string, string, string)>();
+            public Func<HttpRequestMessage, string, HttpResponseMessage> Handler { get; set; }
+
+            protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                string body = request.Content != null ? await request.Content.ReadAsStringAsync(cancellationToken) : "";
+                string auth = request.Headers.Authorization != null ? request.Headers.Authorization.ToString() : "";
+                Calls.Add((request.Method.Method, request.RequestUri.ToString(), auth, body));
+                return Handler(request, body);
+            }
+        }
+
+        private static void ExternalVectorAndNBaseHybrid(string dbPath)
+        {
+            Console.WriteLine("\n[external vector store & NBase BM25/hybrid]");
+            var vecHandler = new MockVectorHandler
+            {
+                Handler = (req, body) =>
+                {
+                    if (req.RequestUri.AbsolutePath == "/health")
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"status\":\"ok\"}", Encoding.UTF8, "application/json") };
+                    if (req.RequestUri.AbsolutePath == "/api/collections/docs/search/text")
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"results\":[{\"id\":\"901\",\"distance\":0.11,\"metadata\":{\"an5Id\":\"vu1\",\"an5Model\":\"User\",\"email\":\"vu1@example.com\",\"name\":\"CsOne\"}}]}", Encoding.UTF8, "application/json") };
+                    if (req.RequestUri.AbsolutePath == "/api/collections/custom_cs/search/hybrid")
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"results\":[{\"id\":\"902\",\"distance\":0.03,\"metadata\":{\"an5Id\":\"vu2\",\"an5Model\":\"User\",\"email\":\"vu2@example.com\",\"name\":\"CsTwo\"}},{\"id\":\"901\",\"distance\":0.19,\"metadata\":{\"an5Id\":\"vu1\",\"an5Model\":\"User\",\"email\":\"vu1@example.com\",\"name\":\"CsOne\"}}]}", Encoding.UTF8, "application/json") };
+                    return new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("{\"error\":\"not found\"}") };
+                }
+            };
+
+            var vecCtx = new An5DbContext("nbase://nbase.test:1307/docs?token=tok-cs", new HttpClient(vecHandler));
+            Check("vectorOnly = true", vecCtx.VectorStoreOnly, true);
+            var health = vecCtx.VectorHealth();
+            Check("vector health ok", health["ok"], true);
+            Check("vector health bearer", vecHandler.Calls[0].Auth, "Bearer tok-cs");
+            CheckThrows<InvalidOperationException>("reject relational Count in vectorOnly mode", () => vecCtx.Users.Count());
+            CheckThrows<InvalidOperationException>("reject IndexVectors in vectorOnly mode", () => vecCtx.Users.IndexVectors());
+
+            var textHits = vecCtx.Users.VectorSearch(new VectorSearchArgs
+            {
+                Text = "CsOne",
+                Take = 2,
+                Rerank = true,
+                IncludeText = true,
+            });
+            Check("vector-only text hit count", textHits.Count, 1);
+            Check("vector-only text hit id", textHits[0].Id, "vu1");
+            Check("vector-only text hit email", textHits[0].Email, "vu1@example.com");
+
+            var hybHits = vecCtx.User.VectorSearch(
+                new List<double> { 0, 1 },
+                take: 2,
+                collection: "custom_cs",
+                text: "CsTwo",
+                alpha: 0.7,
+                rrfK: 60,
+                rerank: true,
+                includeText: true);
+            Check("vector-only hybrid hit count", hybHits.Count, 2);
+            Check("vector-only hybrid rank 0", hybHits[0].Id, "vu2");
+            var lastBody = vecHandler.Calls[vecHandler.Calls.Count - 1].Body;
+            Check("hybrid payload has alpha", lastBody.Contains("\"alpha\":0.7"), true);
+            Check("hybrid payload has rrfK", lastBody.Contains("\"rrfK\":60"), true);
+            Check("hybrid payload has includeText", lastBody.Contains("\"includeText\":true"), true);
+
+            // Sidecar SQLite + SetVectorStore + IndexVectors(TextField) + fallback
+            var cs = $"sqlite:{dbPath}";
+            using (var conn = An5Provider.Open(cs, An5Dialect.Sqlite))
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "CREATE TABLE IF NOT EXISTS side_docs (Id TEXT PRIMARY KEY, Name TEXT NOT NULL, Embedding TEXT NOT NULL)";
+                cmd.ExecuteNonQuery();
+                cmd.CommandText = "INSERT OR REPLACE INTO side_docs (Id, Name, Embedding) VALUES ('sd1', 'AlphaCs', '[1.0, 0.0]'), ('sd2', 'BetaCs', '[0.0, 1.0]')";
+                cmd.ExecuteNonQuery();
+            }
+
+            bool failRemote = false;
+            var sideHandler = new MockVectorHandler
+            {
+                Handler = (req, body) =>
+                {
+                    if (failRemote)
+                        return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("{\"error\":\"down\"}") };
+                    if (req.RequestUri.AbsolutePath == "/api/collections/side_cs/vectors")
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"added\":2}", Encoding.UTF8, "application/json") };
+                    if (req.RequestUri.AbsolutePath == "/api/collections/side_cs/search")
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"results\":[{\"id\":\"1\",\"distance\":0.05,\"metadata\":{\"an5Id\":\"sd2\",\"an5Model\":\"Doc\"}}]}", Encoding.UTF8, "application/json") };
+                    if (req.RequestUri.AbsolutePath == "/api/collections/side_cs/search/text")
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"results\":[{\"id\":\"2\",\"distance\":0.08,\"metadata\":{\"an5Id\":\"sd1\",\"an5Model\":\"Doc\"}}]}", Encoding.UTF8, "application/json") };
+                    if (req.RequestUri.AbsolutePath == "/api/collections/side_cs/search/hybrid")
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"results\":[{\"id\":\"1\",\"distance\":0.02,\"metadata\":{\"an5Id\":\"sd2\",\"an5Model\":\"Doc\"}},{\"id\":\"2\",\"distance\":0.21,\"metadata\":{\"an5Id\":\"sd1\",\"an5Model\":\"Doc\"}}]}", Encoding.UTF8, "application/json") };
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                }
+            };
+
+            var sideStore = NBaseVectorClient.FromConnectionString("nbase://nbase.test:1307?collection=side_cs", new HttpClient(sideHandler));
+            var sideTable = new TableClient<Doc>(cs, "dbo.side_docs").WithVectorStore(sideStore);
+            int indexed = sideTable.IndexVectors(vectorField: "Embedding", textField: "Name", batchSize: 10);
+            Check("sidecar indexed", indexed, 2);
+            Check("indexVectors forwarded text", sideHandler.Calls[0].Body.Contains("\"text\":\"AlphaCs\""), true);
+
+            var denseSide = sideTable.VectorSearch(new List<double> { 0, 1 }, take: 2);
+            Check("sidecar dense id", denseSide[0].Id, "sd2");
+            Check("sidecar dense name hydrated", denseSide[0].Name, "BetaCs");
+
+            var textSide = sideTable.VectorSearch(null, take: 2, text: "AlphaCs");
+            Check("sidecar text id", textSide[0].Id, "sd1");
+
+            var hybSide = sideTable.VectorSearch(new List<double> { 0, 1 }, take: 2, text: "BetaCs", alpha: 0.65, rrfK: 50);
+            Check("sidecar hybrid order", string.Join(",", hybSide.Select(h => h.Id)), "sd2,sd1");
+
+            failRemote = true;
+            var fallbackSide = sideTable.VectorSearch(new List<double> { 1, 0 }, take: 2);
+            Check("dense fallback on 503", fallbackSide[0].Id, "sd1");
+            CheckThrows<HttpRequestException>("text-only propagates 503", () => sideTable.VectorSearch(null, take: 2, text: "AlphaCs"));
+        }
+
         private static void VectorSearchFallback(string dbPath)
         {
             Console.WriteLine("\n[vector search -> in-memory fallback]");
@@ -699,6 +824,7 @@ CREATE TABLE {Q(ordersTbl)} ({Q("id")} {strCol} PRIMARY KEY, {Q("userId")} {strC
                     Crud(dbPath);
                     Transactions(dbPath);
                     VectorSearchFallback(dbPath);
+                    ExternalVectorAndNBaseHybrid(dbPath);
                     AutoIncrementAndDefaultCreate(dbPath);
                 }
 

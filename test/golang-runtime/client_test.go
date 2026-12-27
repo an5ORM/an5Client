@@ -14,6 +14,7 @@ import (
 	_ "github.com/microsoft/go-mssqldb"
 	_ "modernc.org/sqlite"
 	"io"
+	"net/http"
 	"os"
 	"strings"
 	"testing"
@@ -968,5 +969,190 @@ func TestGeneratedClientCreateDialectContracts(t *testing.T) {
 	}
 	if mysqlState.records[3].sql != "SELECT * FROM `auto_items` WHERE `seq` = ? LIMIT 1" {
 		t.Fatalf("unexpected mysql lastInsertId query: %s", mysqlState.records[3].sql)
+	}
+}
+
+type recordedHttpCall struct {
+	Method string
+	URL    string
+	Auth   string
+	Body   string
+}
+
+type mockVectorHTTPDoer struct {
+	Calls []recordedHttpCall
+	DoFn  func(req *http.Request, body string) (int, string, error)
+}
+
+func (m *mockVectorHTTPDoer) Do(req *http.Request) (*http.Response, error) {
+	var bodyStr string
+	if req.Body != nil {
+		b, _ := io.ReadAll(req.Body)
+		bodyStr = string(b)
+	}
+	m.Calls = append(m.Calls, recordedHttpCall{
+		Method: req.Method,
+		URL:    req.URL.String(),
+		Auth:   req.Header.Get("Authorization"),
+		Body:   bodyStr,
+	})
+	status, respBody, err := m.DoFn(req, bodyStr)
+	if err != nil {
+		return nil, err
+	}
+	return &http.Response{
+		StatusCode: status,
+		Body:       io.NopCloser(strings.NewReader(respBody)),
+		Header:     make(http.Header),
+	}, nil
+}
+
+func TestGeneratedClientExternalVectorAndNBaseHybrid(t *testing.T) {
+	ctx := context.Background()
+
+	// 1. Vector-only client via nbase:// connection URI + BM25 text + hybrid search.
+	doer := &mockVectorHTTPDoer{
+		DoFn: func(req *http.Request, body string) (int, string, error) {
+			switch req.URL.Path {
+			case "/health":
+				return 200, `{"status":"ok"}`, nil
+			case "/api/collections/docs/search/text":
+				return 200, `{"results":[{"id":"999","distance":0.12,"metadata":{"an5Id":"vu1","an5Model":"User","email":"vu1@example.com","name":"GoOne"}}]}`, nil
+			case "/api/collections/custom_go/search/hybrid":
+				return 200, `{"results":[{"id":"888","distance":0.04,"metadata":{"an5Id":"vu2","an5Model":"User","email":"vu2@example.com","name":"GoTwo"}},{"id":"999","distance":0.18,"metadata":{"an5Id":"vu1","an5Model":"User","email":"vu1@example.com","name":"GoOne"}}]}`, nil
+			default:
+				return 404, `{"error":"unexpected path"}`, nil
+			}
+		},
+	}
+
+	vecCtx, err := an5.NewAn5DbContextVector("nbase://nbase.test:1307/docs?token=tok-go", doer)
+	if err != nil {
+		t.Fatalf("NewAn5DbContextVector failed: %v", err)
+	}
+	if !vecCtx.VectorStoreOnly {
+		t.Fatal("expected VectorStoreOnly=true")
+	}
+	health, err := vecCtx.VectorHealth(ctx)
+	if err != nil || health["ok"] != true || doer.Calls[0].Auth != "Bearer tok-go" {
+		t.Fatalf("unexpected VectorHealth=%+v err=%v calls=%+v", health, err, doer.Calls)
+	}
+	if _, err := vecCtx.User.Count(ctx, nil); err == nil {
+		t.Fatal("expected vector-only Count to fail cleanly")
+	}
+	if _, err := vecCtx.User.IndexVectors(ctx); err == nil {
+		t.Fatal("expected vector-only IndexVectors to fail cleanly")
+	}
+
+	txtHits, err := vecCtx.Users.VectorSearch(ctx, nil, an5.VectorSearchOptions{
+		Text:        "GoOne",
+		Take:        2,
+		Rerank:      an5.BoolPtr(true),
+		IncludeText: true,
+	})
+	if err != nil || len(txtHits) != 1 || txtHits[0].Id != "vu1" || txtHits[0].Email != "vu1@example.com" {
+		t.Fatalf("vector-only text search unexpected: hits=%+v err=%v", txtHits, err)
+	}
+
+	hybHits, err := vecCtx.User.VectorSearch(ctx, []float64{0, 1}, an5.VectorSearchOptions{
+		Collection:  "custom_go",
+		Text:        "GoTwo",
+		Take:        2,
+		Alpha:       an5.Float64Ptr(0.7),
+		RrfK:        an5.IntPtr(60),
+		Rerank:      an5.BoolPtr(true),
+		IncludeText: true,
+	})
+	if err != nil || len(hybHits) != 2 || hybHits[0].Id != "vu2" || hybHits[1].Id != "vu1" {
+		t.Fatalf("vector-only hybrid search unexpected: hits=%+v err=%v", hybHits, err)
+	}
+	lastCall := doer.Calls[len(doer.Calls)-1]
+	if !strings.Contains(lastCall.Body, `"alpha":0.7`) || !strings.Contains(lastCall.Body, `"rrfK":60`) || !strings.Contains(lastCall.Body, `"includeText":true`) {
+		t.Fatalf("expected hybrid payload parameters, got: %s", lastCall.Body)
+	}
+
+	// 2. Sidecar SQLite + SetVectorStore: IndexVectors(TextField) + rank-preserving hydration + dense fallback.
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec("CREATE TABLE side_docs (id TEXT PRIMARY KEY, name TEXT NOT NULL, embedding TEXT NOT NULL)"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("INSERT INTO side_docs (id, name, embedding) VALUES ('sd1', 'AlphaDoc', '[1, 0]'), ('sd2', 'BetaDoc', '[0, 1]')"); err != nil {
+		t.Fatal(err)
+	}
+
+	type SideDoc struct {
+		Id        string    `db:"id" pk:"true"`
+		Name      string    `db:"name"`
+		Embedding []float32 `db:"embedding"`
+		Distance  float64   `db:"distance"`
+	}
+
+	failVectors := false
+	sideDoer := &mockVectorHTTPDoer{
+		DoFn: func(req *http.Request, body string) (int, string, error) {
+			if failVectors {
+				return 503, `{"error":"nbase unavailable"}`, nil
+			}
+			switch req.URL.Path {
+			case "/api/collections/side_go/vectors":
+				return 200, `{"added":2}`, nil
+			case "/api/collections/side_go/search":
+				return 200, `{"results":[{"id":"1","distance":0.03,"metadata":{"an5Id":"sd2","an5Model":"SideDoc"}}]}`, nil
+			case "/api/collections/side_go/search/text":
+				return 200, `{"results":[{"id":"2","distance":0.09,"metadata":{"an5Id":"sd1","an5Model":"SideDoc"}}]}`, nil
+			case "/api/collections/side_go/search/hybrid":
+				return 200, `{"results":[{"id":"1","distance":0.02,"metadata":{"an5Id":"sd2","an5Model":"SideDoc"}},{"id":"2","distance":0.25,"metadata":{"an5Id":"sd1","an5Model":"SideDoc"}}]}`, nil
+			default:
+				return 404, `{"error":"unexpected path"}`, nil
+			}
+		},
+	}
+	nbaseStore, err := an5.NewNBaseVectorStore("nbase://nbase.test:1307?collection=side_go", sideDoer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sideDocs := an5.NewTableClient[SideDoc](db, "side_docs", an5.DialectSqlite).WithVectorStore(nbaseStore)
+	indexed, err := sideDocs.IndexVectors(ctx, an5.IndexVectorsOptions{
+		VectorField: "embedding",
+		TextField:   "name",
+		BatchSize:   10,
+	})
+	if err != nil || indexed != 2 {
+		t.Fatalf("sidecar IndexVectors got indexed=%d err=%v", indexed, err)
+	}
+	if !strings.Contains(sideDoer.Calls[0].Body, `"text":"AlphaDoc"`) || !strings.Contains(sideDoer.Calls[0].Body, `"an5Id":"sd1"`) {
+		t.Fatalf("expected IndexVectors to forward text and an5Id metadata, got: %s", sideDoer.Calls[0].Body)
+	}
+
+	denseRes, err := sideDocs.VectorSearch(ctx, []float64{0, 1}, an5.VectorSearchOptions{Take: 2})
+	if err != nil || len(denseRes) != 1 || denseRes[0].Id != "sd2" || denseRes[0].Name != "BetaDoc" {
+		t.Fatalf("sidecar dense VectorSearch failed: res=%+v err=%v", denseRes, err)
+	}
+	textRes, err := sideDocs.VectorSearch(ctx, nil, an5.VectorSearchOptions{Text: "AlphaDoc", Take: 2})
+	if err != nil || len(textRes) != 1 || textRes[0].Id != "sd1" {
+		t.Fatalf("sidecar text VectorSearch failed: res=%+v err=%v", textRes, err)
+	}
+	hybRes, err := sideDocs.VectorSearch(ctx, []float64{0, 1}, an5.VectorSearchOptions{
+		Text:  "BetaDoc",
+		Take:  2,
+		Alpha: an5.Float64Ptr(0.6),
+		RrfK:  an5.IntPtr(50),
+	})
+	if err != nil || len(hybRes) != 2 || hybRes[0].Id != "sd2" || hybRes[1].Id != "sd1" {
+		t.Fatalf("sidecar hybrid VectorSearch failed: res=%+v err=%v", hybRes, err)
+	}
+
+	// Verify graceful dense fallback on HTTP 503 and error propagation for text-only search.
+	failVectors = true
+	fallbackRes, err := sideDocs.VectorSearch(ctx, []float64{1, 0}, an5.VectorSearchOptions{Take: 2})
+	if err != nil || len(fallbackRes) != 2 || fallbackRes[0].Id != "sd1" {
+		t.Fatalf("expected dense fallback to SQLite in-memory on 503, got res=%+v err=%v", fallbackRes, err)
+	}
+	if _, err := sideDocs.VectorSearch(ctx, nil, an5.VectorSearchOptions{Text: "AlphaDoc"}); err == nil {
+		t.Fatal("expected text-only VectorSearch error when NBase returns 503")
 	}
 }
