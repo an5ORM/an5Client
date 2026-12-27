@@ -200,6 +200,91 @@ async fn generated_client_sqlite_crud() {
     assert!(dt_json.get("in").and_then(|v| v.as_array()).is_some());
     assert!(dt_json.get("notIn").and_then(|v| v.as_array()).is_some());
 
+    // Verify delete() empty-filter rejection, Option<User> projection return,
+    // create_with_projections(), upsert_with_projections(), and create_many_skip_duplicates()
+    assert!(client.user().delete(&UserFindUniqueArgs::default()).await.is_err());
+    assert!(client.user().delete(&UserFindUniqueArgs {
+        where_: Some(UserWhereInput {
+            email: Some(StringFilter { equals: Some("missing-rust@example.com".into()), ..Default::default() }),
+            ..Default::default()
+        }),
+        ..Default::default()
+    }).await.unwrap().is_none());
+
+    let proj_created = client.user().create_with_projections(
+        &UserCreateInput {
+            email: "proj-rust@example.com".into(),
+            name: Some("Hidden Name".into()),
+            created_at: None,
+        },
+        None,
+        Some(&["id".into(), "email".into()]),
+    ).await.unwrap();
+    assert_eq!(proj_created.email, "proj-rust@example.com");
+    assert!(proj_created.name.is_none());
+
+    let upserted_proj_ins = client.user().upsert_with_projections(
+        &UserUpsertArgs {
+            where_: Some(UserWhereInput {
+                email: Some(StringFilter { equals: Some("upsert-proj@example.com".into()), ..Default::default() }),
+                ..Default::default()
+            }),
+            create: UserCreateInput {
+                email: "upsert-proj@example.com".into(),
+                name: Some("Created Name".into()),
+                created_at: None,
+            },
+            update: UserUpdateInput {
+                name: Some("Noop".into()),
+                ..Default::default()
+            },
+        },
+        None,
+        Some(&["id".into(), "email".into()]),
+    ).await.unwrap();
+    assert_eq!(upserted_proj_ins.email, "upsert-proj@example.com");
+    assert!(upserted_proj_ins.name.is_none());
+
+    let upserted_proj_upd = client.user().upsert_with_projections(
+        &UserUpsertArgs {
+            where_: Some(UserWhereInput {
+                email: Some(StringFilter { equals: Some("upsert-proj@example.com".into()), ..Default::default() }),
+                ..Default::default()
+            }),
+            create: UserCreateInput {
+                email: "upsert-proj@example.com".into(),
+                name: Some("Noop".into()),
+                created_at: None,
+            },
+            update: UserUpdateInput {
+                name: Some("Updated Visible".into()),
+                ..Default::default()
+            },
+        },
+        None,
+        Some(&["id".into(), "email".into(), "name".into()]),
+    ).await.unwrap();
+    assert_eq!(upserted_proj_upd.name.as_deref(), Some("Updated Visible"));
+
+    let skip_dup_count = client.user().create_many_skip_duplicates(&[
+        UserCreateInput { email: "upsert-proj@example.com".into(), name: Some("Dup".into()), created_at: None },
+        UserCreateInput { email: "fresh-rust@example.com".into(), name: Some("Fresh".into()), created_at: None },
+    ]).await.unwrap();
+    assert_eq!(skip_dup_count, 1);
+
+    for target_email in ["proj-rust@example.com", "upsert-proj@example.com", "fresh-rust@example.com"] {
+        let deleted = client.user().delete(&UserFindUniqueArgs {
+            where_: Some(UserWhereInput {
+                email: Some(StringFilter { equals: Some(target_email.into()), ..Default::default() }),
+                ..Default::default()
+            }),
+            select: Some(vec!["id".into(), "email".into()]),
+            ..Default::default()
+        }).await.unwrap().expect("deleted user");
+        assert_eq!(deleted.email, target_email);
+        assert!(deleted.name.is_none());
+    }
+
     let deleted_batches = client.user().delete_many(&UserFindUniqueArgs {
         where_: Some(UserWhereInput {
             email: Some(StringFilter { starts_with: Some("batch".into()), ..Default::default() }),

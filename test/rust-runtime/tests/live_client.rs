@@ -372,6 +372,26 @@ async fn run_live_client_suite(expected_dialect: Dialect, db_url: &str, label: &
         1
     );
 
+    assert!(client.user().delete(&UserFindUniqueArgs::default()).await.is_err());
+    let deleted_tx = client
+        .user()
+        .delete(&UserFindUniqueArgs {
+            where_: Some(UserWhereInput {
+                email: Some(StringFilter {
+                    equals: Some("tx@example.com".into()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
+            select: Some(vec!["id".into(), "email".into()]),
+            ..Default::default()
+        })
+        .await
+        .expect("delete tx user")
+        .expect("tx user existed");
+    assert_eq!(deleted_tx.email, "tx@example.com");
+    assert!(deleted_tx.name.is_none());
+
     let _ = client
         .adapter()
         .execute_raw(&format!("DROP VIEW IF EXISTS {}", q(&view_tbl)), &[])
