@@ -86,12 +86,18 @@ assert.ok(javaModelClient.includes('public int createMany(List<T> values)'), 'Ex
 assert.ok(javaModelClient.includes('public int deleteMany()'), 'Expected Java ModelClient no-arg deleteMany() overload');
 assert.ok(javaModelClient.includes('public T delete(Map<String, Object> where, An5Query query)'), 'Expected Java ModelClient delete(where, query) overload');
 assert.ok(javaModelClient.includes('public T upsert(Map<String, Object> where, T create, T update, An5Query query)'), 'Expected Java ModelClient upsert(where, create, update, query) overload');
+assert.ok(/public int indexVectors\(\s*String vectorField,\s*String textField,\s*Map<String, Object> where/.test(javaModelClient), 'Expected Java ModelClient indexVectors(..., textField, ...) overload');
+assert.ok(javaModelClient.includes('Double alpha,\n      Integer rrfK,\n      Boolean rerank,\n      Boolean includeText'), 'Expected Java ModelClient hybrid vectorSearch overload');
 const kotlinDb = fs.readFileSync(path.join(root, 'kotlin', 'An5Db.kt'), 'utf8');
 assert.ok(kotlinDb.includes('fun delete(filter: Where, block: QueryBuilder.() -> Unit): T?'), 'Expected Kotlin ModelClient delete(filter, block) overload');
 assert.ok(kotlinDb.includes('fun upsert(filter: Where, create: T, update: T, block: QueryBuilder.() -> Unit): T'), 'Expected Kotlin ModelClient upsert(filter, create, update, block) overload');
+assert.ok(kotlinDb.includes('textField: String? = null'), 'Expected Kotlin ModelClient indexVectors textField parameter');
+assert.ok(kotlinDb.includes('rrfK: Int? = null'), 'Expected Kotlin ModelClient vectorSearch hybrid parameters');
 const swiftDb = fs.readFileSync(path.join(root, 'swift', 'Sources', 'An5Client', 'An5Db.swift'), 'utf8');
 assert.ok(swiftDb.includes('public func delete(filter: Where, query: Query) throws -> T?'), 'Expected Swift ModelClient delete(filter:query:) overload');
 assert.ok(swiftDb.includes('public func upsert(filter: Where, create: T, update: T, query: Query) throws -> T'), 'Expected Swift ModelClient upsert(filter:create:update:query:) overload');
+assert.ok(swiftDb.includes('textField: String? = nil'), 'Expected Swift ModelClient indexVectors textField parameter');
+assert.ok(swiftDb.includes('rrfK: Int? = nil'), 'Expected Swift ModelClient vectorSearch hybrid parameters');
 const javaViewClient = fs.readFileSync(path.join(root, 'java', 'ViewClient.java'), 'utf8');
 assert.ok(javaViewClient.includes('public List<T> findMany(Map<String, Object> where)'), 'Expected Java ViewClient findMany(where) overload');
 assert.ok(javaViewClient.includes('public T findFirst()'), 'Expected Java ViewClient no-arg findFirst() overload');

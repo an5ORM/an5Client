@@ -274,6 +274,8 @@ object An5ClientSqliteRuntime {
                 vecCalls.add("$method $url ${body ?: ""}")
                 when {
                     url.endsWith("/health") -> "{\"status\":\"ok\"}"
+                    url.endsWith("/search/text") -> "{\"results\":[{\"id\":\"User:ku1\",\"distance\":0.09,\"metadata\":{\"an5Id\":\"ku1\",\"an5Model\":\"User\"}}]}"
+                    url.endsWith("/search/hybrid") -> "{\"results\":[{\"id\":\"User:ku2\",\"distance\":0.01,\"metadata\":{\"an5Id\":\"ku2\",\"an5Model\":\"User\"}},{\"id\":\"User:ku1\",\"distance\":0.07,\"metadata\":{\"an5Id\":\"ku1\",\"an5Model\":\"User\"}}]}"
                     url.endsWith("/search") -> "{\"results\":[{\"id\":\"User:ku2\",\"distance\":0.01,\"metadata\":{\"an5Id\":\"ku2\",\"an5Model\":\"User\"}},{\"id\":\"User:ku1\",\"distance\":0.22,\"metadata\":{\"an5Id\":\"ku1\",\"an5Model\":\"User\"}}]}"
                     else -> "{\"added\":2}"
                 }
@@ -283,9 +285,10 @@ object An5ClientSqliteRuntime {
             checkEquals("kotlin isVectorStoreOnly false", db.isVectorStoreOnly, false)
             checkEquals(
                 "kotlin ModelClient.indexVectors",
-                db.user.indexVectors(vectorField = "embedding", collection = "col_kt", namespace = "ns_kt"),
+                db.user.indexVectors(vectorField = "embedding", collection = "col_kt", namespace = "ns_kt", textField = "name"),
                 2,
             )
+            check("kotlin ModelClient.indexVectors sent textField", vecCalls.any { it.contains("\"text\":\"KtOne\"") })
             val vecHits = db.user.vectorSearch(
                 doubleArrayOf(0.0, 1.0),
                 take = 2,
@@ -297,6 +300,21 @@ object An5ClientSqliteRuntime {
             checkEquals("kotlin vectorSearch rank 0", vecHits[0].id, "ku2")
             checkEquals("kotlin vectorSearch rank 1", vecHits[1].id, "ku1")
             check("kotlin forwarded collection override", vecCalls.any { it.contains("/col_kt/search") })
+
+            val textHits = db.user.vectorSearch(text = "KtOne", take = 2, collection = "col_kt", rerank = true, includeText = true)
+            checkEquals("kotlin text vectorSearch hydrated ku1", textHits.first().id, "ku1")
+            val hybHits = db.user.vectorSearch(
+                doubleArrayOf(0.0, 1.0),
+                take = 2,
+                collection = "col_kt",
+                text = "KtTwo",
+                alpha = 0.7,
+                rrfK = 60,
+                rerank = true,
+                includeText = true,
+            )
+            checkEquals("kotlin hybrid vectorSearch rank 0", hybHits[0].id, "ku2")
+            check("kotlin hybrid vectorSearch sends alpha", vecCalls.last().contains("\"alpha\":0.7"))
 
             An5Db(sidecarStore).use { vecOnly ->
                 checkEquals("kotlin An5Db(store) vectorStoreOnly", vecOnly.isVectorStoreOnly, true)

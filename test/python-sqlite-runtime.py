@@ -159,6 +159,54 @@ class GeneratedClientRuntime(unittest.TestCase):
             with self.assertRaises(ValueError):
                 client.order.group_by(by="user_id", having={"total": {"gt": 10}})
 
+    def test_generated_client_hybrid_nbase_vector_search(self):
+        from base.vector_providers import create_vector_store
+
+        db_fd, db_path = tempfile.mkstemp(prefix="an5-py-hybrid-", suffix=".sqlite")
+        os.close(db_fd)
+        calls = []
+        client = None
+        try:
+            vec_fields = {
+                **MODEL_FIELDS,
+                "user": list(MODEL_FIELDS["user"]) + [{"name": "embedding", "type": "vector", "sql": "TEXT"}],
+            }
+            client = An5Client(f"sqlite:{db_path}")
+            set_adapter_metadata({"model_to_table": MODEL_TO_TABLE, "model_fields": vec_fields, "relation_map": RELATION_MAP})
+            client.execute_raw("CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT, embedding TEXT)")
+            client.execute_raw("INSERT INTO users (id, email, name, embedding) VALUES ('pu1', 'pu1@example.com', 'PyNeural', '[1,0]')")
+            client.execute_raw("INSERT INTO users (id, email, name, embedding) VALUES ('pu2', 'pu2@example.com', 'PyHybrid', '[0,1]')")
+
+            def req(method, url, headers, body, timeout_s):
+                path = "/" + url.split("://", 1)[1].split("/", 1)[1] if "://" in url else url
+                calls.append({"method": method, "path": path, "body": body})
+                if path == "/api/collections/docs_py/vectors":
+                    return {"added": len(body["vectors"])}
+                if path == "/api/collections/docs_py/search/text":
+                    return {"results": [{"id": 1, "distance": 0.08, "metadata": {"an5Id": "pu1", "an5Model": "User"}}]}
+                if path == "/api/collections/docs_py/search/hybrid":
+                    return {"results": [{"id": 2, "distance": 0.02, "metadata": {"an5Id": "pu2", "an5Model": "User"}}]}
+                return {}
+
+            store = create_vector_store("nbase://localhost:1307?collection=docs_py", requester=req)
+            client.set_vector_store(store)
+            self.assertEqual(client.user.index_vectors(text_field="name", collection="docs_py")["indexed"], 2)
+            self.assertEqual(calls[0]["body"]["vectors"][0]["text"], "PyNeural")
+            txt = client.user.vector_search(text="PyNeural", take=2, rerank=True, include_text=True, collection="docs_py")
+            self.assertEqual([r["id"] for r in txt], ["pu1"])
+            hyb = client.user.vector_search(vector=[0.0, 1.0], text="PyHybrid", take=2, alpha=0.7, rrf_k=60, collection="docs_py")
+            self.assertEqual([r["id"] for r in hyb], ["pu2"])
+            self.assertEqual(calls[2]["body"]["alpha"], 0.7)
+        finally:
+            set_adapter_metadata({"model_to_table": MODEL_TO_TABLE, "model_fields": MODEL_FIELDS, "relation_map": RELATION_MAP})
+            if client is not None:
+                try:
+                    client.adapter.close()
+                except Exception:
+                    pass
+            if os.path.exists(db_path):
+                os.unlink(db_path)
+
 def _run_live_generated_client_suite(test_case: unittest.TestCase, dialect: str, db_url: str) -> None:
     suffix = uuid.uuid4().hex[:12]
     users_tbl = f"an5_py_cli_users_{suffix}"

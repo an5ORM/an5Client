@@ -188,6 +188,12 @@ final class An5ClientSqliteRuntimeTests: XCTestCase {
             if url.hasSuffix("/health") {
                 return (200, Data("{\"status\":\"ok\"}".utf8))
             }
+            if url.hasSuffix("/search/text") {
+                return (200, Data("{\"results\":[{\"id\":\"User:su1\",\"distance\":0.08,\"metadata\":{\"an5Id\":\"su1\",\"an5Model\":\"User\"}}]}".utf8))
+            }
+            if url.hasSuffix("/search/hybrid") {
+                return (200, Data("{\"results\":[{\"id\":\"User:su2\",\"distance\":0.01,\"metadata\":{\"an5Id\":\"su2\",\"an5Model\":\"User\"}},{\"id\":\"User:su1\",\"distance\":0.05,\"metadata\":{\"an5Id\":\"su1\",\"an5Model\":\"User\"}}]}".utf8))
+            }
             if url.hasSuffix("/search") {
                 return (200, Data("{\"results\":[{\"id\":\"User:su2\",\"distance\":0.01,\"metadata\":{\"an5Id\":\"su2\",\"an5Model\":\"User\"}},{\"id\":\"User:su1\",\"distance\":0.25,\"metadata\":{\"an5Id\":\"su1\",\"an5Model\":\"User\"}}]}".utf8))
             }
@@ -199,10 +205,17 @@ final class An5ClientSqliteRuntimeTests: XCTestCase {
         db.withVectorStore(store)
         XCTAssertFalse(db.isVectorStoreOnly)
         XCTAssertEqual(db.vectorHealth()["ok"] as? Bool, true)
-        XCTAssertEqual(try db.user.indexVectors(vectorField: "embedding", collection: "col_swift", namespace: "ns_swift"), 2)
+        XCTAssertEqual(try db.user.indexVectors(vectorField: "embedding", collection: "col_swift", namespace: "ns_swift", textField: "name"), 2)
+        XCTAssertTrue(recorded.snapshot().contains(where: { $0.contains("SwOne") }))
         let swiftHits = try db.user.vectorSearch([0.0, 1.0], take: 2, vectorField: "embedding", collection: "col_swift", namespace: "ns_swift")
         XCTAssertEqual(swiftHits.map(\.id), ["su2", "su1"])
         XCTAssertTrue(recorded.snapshot().contains(where: { $0.contains("/col_swift/search") }))
+
+        let swiftTextHits = try db.user.vectorSearch(take: 2, collection: "col_swift", text: "SwOne", rerank: true, includeText: true)
+        XCTAssertEqual(swiftTextHits.map(\.id), ["su1"])
+        let swiftHybHits = try db.user.vectorSearch([0.0, 1.0], take: 2, collection: "col_swift", text: "SwTwo", alpha: 0.7, rrfK: 60, rerank: true, includeText: true)
+        XCTAssertEqual(swiftHybHits.map(\.id), ["su2", "su1"])
+        XCTAssertTrue(recorded.snapshot().last?.contains("0.7") == true)
 
         let autoVec = try An5Db(connectionString: "nbase://localhost:1307?collection=docs_v2")
         XCTAssertTrue(autoVec.isVectorStoreOnly)

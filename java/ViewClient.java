@@ -100,6 +100,28 @@ public final class ViewClient<T> {
     return map(view.vectorSearch(vector, take, where, vectorField, metric, collection, namespace));
   }
 
+  /**
+   * Similarity, BM25 text, or hybrid search with optional NBase {@code text}, {@code alpha},
+   * {@code rrfK}, {@code rerank}, and {@code includeText} options.
+   */
+  public List<T> vectorSearch(
+      double[] vector,
+      String text,
+      Integer take,
+      Map<String, Object> where,
+      String vectorField,
+      String metric,
+      String collection,
+      String namespace,
+      Double alpha,
+      Integer rrfK,
+      Boolean rerank,
+      Boolean includeText)
+      throws SQLException {
+    return map(view.vectorSearch(
+        vector, text, take, where, vectorField, metric, collection, namespace, alpha, rrfK, rerank, includeText));
+  }
+
   public List<T> vectorSearch(double[] vector, Integer take) throws SQLException {
     return vectorSearch(vector, take, null, "embedding", "cosine");
   }

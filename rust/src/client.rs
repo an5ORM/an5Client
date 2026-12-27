@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 use an5_adapters::{
-    AdapterMetadata, An5Adapter, AggregateArgs, CountArgs, FindManyArgs, GroupByArgs, DeleteArgs, DeleteManyArgs, IndexVectorsArgs, UpdateArgs, UpdateManyArgs, UpsertArgs, RelationDef, RowMap, TableClient, VectorSearchArgs, VectorStoreProvider,
+    AdapterMetadata, An5Adapter, AggregateArgs, CountArgs, FindManyArgs, GroupByArgs, DeleteArgs, DeleteManyArgs, IndexVectorsArgs, UpdateArgs, UpdateManyArgs, UpsertArgs, RelationDef, RowMap, TableClient, HybridVectorSearchArgs, VectorSearchArgs, VectorStoreProvider,
 };
 use serde::de::DeserializeOwned;
 
@@ -276,9 +276,39 @@ impl EmbeddingConfigTable {
         }).collect()
     }
 
+    /// BM25 text or hybrid vector+text search via NBase, each carrying a `distance`.
+    pub async fn vector_search_hybrid(&self, args: &EmbeddingConfigHybridVectorSearchArgs) -> Result<Vec<(EmbeddingConfig, f64)>> {
+        let rows = self.db.table("EmbeddingConfig")
+            .vector_search_hybrid(&HybridVectorSearchArgs {
+                vector: if args.vector.is_empty() { None } else { Some(args.vector.iter().map(|v| *v as f64).collect()) },
+                text: args.text.clone(),
+                take: args.take.unwrap_or(0),
+                r#where: to_value(&args.where_)?,
+                vector_field: args.vector_field.clone(),
+                distance_metric: args.distance_metric.clone(),
+                collection: args.collection.clone(),
+                namespace: args.namespace.clone(),
+                alpha: args.alpha,
+                rrf_k: args.rrf_k,
+                rerank: args.rerank,
+                include_text: args.include_text,
+            })
+            .await?;
+        rows.into_iter().map(|row| {
+            let distance = row.get("distance").and_then(serde_json::Value::as_f64)
+                .ok_or("vector search returned no distance")?;
+            Ok((deserialize_row(row)?, distance))
+        }).collect()
+    }
+
     /// Indexes non-null relational vectors into the attached external vector store.
     pub async fn index_vectors(&self, args: &IndexVectorsArgs) -> Result<usize> {
         self.db.table("EmbeddingConfig").index_vectors(args).await
+    }
+
+    /// Indexes relational vectors along with a BM25 `text_field` into NBase.
+    pub async fn index_vectors_with_text(&self, args: &IndexVectorsArgs, text_field: Option<&str>) -> Result<usize> {
+        self.db.table("EmbeddingConfig").index_vectors_with_text(args, text_field).await
     }
 
     pub async fn find_first(&self, args: &EmbeddingConfigFindFirstArgs) -> Result<Option<EmbeddingConfig>> {
@@ -519,9 +549,39 @@ impl LlmConfigTable {
         }).collect()
     }
 
+    /// BM25 text or hybrid vector+text search via NBase, each carrying a `distance`.
+    pub async fn vector_search_hybrid(&self, args: &LlmConfigHybridVectorSearchArgs) -> Result<Vec<(LlmConfig, f64)>> {
+        let rows = self.db.table("LlmConfig")
+            .vector_search_hybrid(&HybridVectorSearchArgs {
+                vector: if args.vector.is_empty() { None } else { Some(args.vector.iter().map(|v| *v as f64).collect()) },
+                text: args.text.clone(),
+                take: args.take.unwrap_or(0),
+                r#where: to_value(&args.where_)?,
+                vector_field: args.vector_field.clone(),
+                distance_metric: args.distance_metric.clone(),
+                collection: args.collection.clone(),
+                namespace: args.namespace.clone(),
+                alpha: args.alpha,
+                rrf_k: args.rrf_k,
+                rerank: args.rerank,
+                include_text: args.include_text,
+            })
+            .await?;
+        rows.into_iter().map(|row| {
+            let distance = row.get("distance").and_then(serde_json::Value::as_f64)
+                .ok_or("vector search returned no distance")?;
+            Ok((deserialize_row(row)?, distance))
+        }).collect()
+    }
+
     /// Indexes non-null relational vectors into the attached external vector store.
     pub async fn index_vectors(&self, args: &IndexVectorsArgs) -> Result<usize> {
         self.db.table("LlmConfig").index_vectors(args).await
+    }
+
+    /// Indexes relational vectors along with a BM25 `text_field` into NBase.
+    pub async fn index_vectors_with_text(&self, args: &IndexVectorsArgs, text_field: Option<&str>) -> Result<usize> {
+        self.db.table("LlmConfig").index_vectors_with_text(args, text_field).await
     }
 
     pub async fn find_first(&self, args: &LlmConfigFindFirstArgs) -> Result<Option<LlmConfig>> {
@@ -762,9 +822,39 @@ impl UserTable {
         }).collect()
     }
 
+    /// BM25 text or hybrid vector+text search via NBase, each carrying a `distance`.
+    pub async fn vector_search_hybrid(&self, args: &UserHybridVectorSearchArgs) -> Result<Vec<(User, f64)>> {
+        let rows = self.db.table("User")
+            .vector_search_hybrid(&HybridVectorSearchArgs {
+                vector: if args.vector.is_empty() { None } else { Some(args.vector.iter().map(|v| *v as f64).collect()) },
+                text: args.text.clone(),
+                take: args.take.unwrap_or(0),
+                r#where: to_value(&args.where_)?,
+                vector_field: args.vector_field.clone(),
+                distance_metric: args.distance_metric.clone(),
+                collection: args.collection.clone(),
+                namespace: args.namespace.clone(),
+                alpha: args.alpha,
+                rrf_k: args.rrf_k,
+                rerank: args.rerank,
+                include_text: args.include_text,
+            })
+            .await?;
+        rows.into_iter().map(|row| {
+            let distance = row.get("distance").and_then(serde_json::Value::as_f64)
+                .ok_or("vector search returned no distance")?;
+            Ok((deserialize_row(row)?, distance))
+        }).collect()
+    }
+
     /// Indexes non-null relational vectors into the attached external vector store.
     pub async fn index_vectors(&self, args: &IndexVectorsArgs) -> Result<usize> {
         self.db.table("User").index_vectors(args).await
+    }
+
+    /// Indexes relational vectors along with a BM25 `text_field` into NBase.
+    pub async fn index_vectors_with_text(&self, args: &IndexVectorsArgs, text_field: Option<&str>) -> Result<usize> {
+        self.db.table("User").index_vectors_with_text(args, text_field).await
     }
 
     pub async fn find_first(&self, args: &UserFindFirstArgs) -> Result<Option<User>> {
@@ -1005,9 +1095,39 @@ impl OrderTable {
         }).collect()
     }
 
+    /// BM25 text or hybrid vector+text search via NBase, each carrying a `distance`.
+    pub async fn vector_search_hybrid(&self, args: &OrderHybridVectorSearchArgs) -> Result<Vec<(Order, f64)>> {
+        let rows = self.db.table("Order")
+            .vector_search_hybrid(&HybridVectorSearchArgs {
+                vector: if args.vector.is_empty() { None } else { Some(args.vector.iter().map(|v| *v as f64).collect()) },
+                text: args.text.clone(),
+                take: args.take.unwrap_or(0),
+                r#where: to_value(&args.where_)?,
+                vector_field: args.vector_field.clone(),
+                distance_metric: args.distance_metric.clone(),
+                collection: args.collection.clone(),
+                namespace: args.namespace.clone(),
+                alpha: args.alpha,
+                rrf_k: args.rrf_k,
+                rerank: args.rerank,
+                include_text: args.include_text,
+            })
+            .await?;
+        rows.into_iter().map(|row| {
+            let distance = row.get("distance").and_then(serde_json::Value::as_f64)
+                .ok_or("vector search returned no distance")?;
+            Ok((deserialize_row(row)?, distance))
+        }).collect()
+    }
+
     /// Indexes non-null relational vectors into the attached external vector store.
     pub async fn index_vectors(&self, args: &IndexVectorsArgs) -> Result<usize> {
         self.db.table("Order").index_vectors(args).await
+    }
+
+    /// Indexes relational vectors along with a BM25 `text_field` into NBase.
+    pub async fn index_vectors_with_text(&self, args: &IndexVectorsArgs, text_field: Option<&str>) -> Result<usize> {
+        self.db.table("Order").index_vectors_with_text(args, text_field).await
     }
 
     pub async fn find_first(&self, args: &OrderFindFirstArgs) -> Result<Option<Order>> {

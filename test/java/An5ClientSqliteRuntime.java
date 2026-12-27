@@ -294,6 +294,12 @@ public final class An5ClientSqliteRuntime {
           (method, url, headers, body, timeout) -> {
             vecUrls.add(method + " " + url + " " + (body == null ? "" : body));
             if (url.endsWith("/health")) return "{\"status\":\"ok\"}";
+            if (url.endsWith("/search/text")) {
+              return "{\"results\":[{\"id\":\"User:vu1\",\"distance\":0.09,\"metadata\":{\"an5Id\":\"vu1\",\"an5Model\":\"User\"}}]}";
+            }
+            if (url.endsWith("/search/hybrid")) {
+              return "{\"results\":[{\"id\":\"User:vu2\",\"distance\":0.01,\"metadata\":{\"an5Id\":\"vu2\",\"an5Model\":\"User\"}},{\"id\":\"User:vu1\",\"distance\":0.07,\"metadata\":{\"an5Id\":\"vu1\",\"an5Model\":\"User\"}}]}";
+            }
             if (url.endsWith("/search")) {
               return "{\"results\":[{\"id\":\"User:vu2\",\"distance\":0.02,\"metadata\":{\"an5Id\":\"vu2\",\"an5Model\":\"User\"}},{\"id\":\"User:vu1\",\"distance\":0.19,\"metadata\":{\"an5Id\":\"vu1\",\"an5Model\":\"User\"}}]}";
             }
@@ -302,8 +308,10 @@ public final class An5ClientSqliteRuntime {
       db.withVectorStore(sidecarStore);
       checkEquals("sidecar vectorHealth ok", Boolean.TRUE, db.vectorHealth().get("ok"));
       checkEquals("sidecar isVectorStoreOnly false", false, db.isVectorStoreOnly());
-      int indexedCount = db.getUser().indexVectors("embedding", null, 10, 50, "col_java", "ns_java");
+      int indexedCount = db.getUser().indexVectors("embedding", "name", null, 10, 50, "col_java", "ns_java");
       checkEquals("generated ModelClient.indexVectors count", indexedCount, 2);
+      check("generated ModelClient.indexVectors forwarded textField",
+          vecUrls.stream().anyMatch(u -> u.contains("\"text\":\"VecOne\"")));
       List<User> vecHits = db.getUser().vectorSearch(
           new double[] {0.0, 1.0}, 2, null, "embedding", "cosine", "col_java", "ns_java");
       checkEquals("generated ModelClient.vectorSearch hydrated count", vecHits.size(), 2);
@@ -311,6 +319,15 @@ public final class An5ClientSqliteRuntime {
       checkEquals("generated ModelClient.vectorSearch rank 1", vecHits.get(1).getId(), "vu1");
       check("generated vectorSearch forwarded collection override",
           vecUrls.stream().anyMatch(u -> u.contains("/col_java/search")));
+
+      List<User> textHits = db.getUser().vectorSearch(
+          null, "VecOne", 2, null, "embedding", "cosine", "col_java", null, null, null, Boolean.TRUE, Boolean.TRUE);
+      checkEquals("generated text vectorSearch hydrated vu1", textHits.get(0).getId(), "vu1");
+      List<User> hybHits = db.getUser().vectorSearch(
+          new double[] {0.0, 1.0}, "VecTwo", 2, null, "embedding", "cosine", "col_java", null, Double.valueOf(0.7), Integer.valueOf(60), Boolean.TRUE, Boolean.TRUE);
+      checkEquals("generated hybrid vectorSearch rank 0", hybHits.get(0).getId(), "vu2");
+      check("generated hybrid vectorSearch sends alpha",
+          vecUrls.get(vecUrls.size() - 1).contains("\"alpha\":0.7"));
 
       try (An5DbContext vecOnly = An5DbContext.createVector("qdrant://localhost:6333/docs")) {
         checkEquals("An5DbContext.createVector vectorStoreOnly", true, vecOnly.isVectorStoreOnly());

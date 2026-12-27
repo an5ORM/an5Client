@@ -3,8 +3,8 @@ use an5_client::filters::{BoolFilter, DateTimeFilter, Dialect, IntFilter, Number
 use an5_client::models::{
     OrderAggregateArgs, OrderAggregateHavingInput, OrderCountAggregateFilter, OrderGroupByArgs,
     OrderNumericAggregateFilter, OrderOrderByInput, UserCreateInput, UserFindFirstArgs,
-    UserFindManyArgs, UserFindUniqueArgs, UserUpdateArgs, UserUpdateInput, UserUpsertArgs,
-    UserVectorSearchArgs, UserWhereInput,
+    UserFindManyArgs, UserFindUniqueArgs, UserHybridVectorSearchArgs, UserUpdateArgs,
+    UserUpdateInput, UserUpsertArgs, UserVectorSearchArgs, UserWhereInput,
 };
 use an5_adapters::{
     CountArgs, DeleteManyArgs, FindManyArgs, IndexVectorsArgs, VectorProviderError,
@@ -442,6 +442,92 @@ async fn generated_client_external_vector_store_routing() {
     assert_eq!(state.searches[0].1.as_deref(), Some("ns_rust"));
     drop(state);
 
-    let _ = sidecar.adapter().disconnect().await;
+    struct HybridClientTransport {
+        calls: Mutex<Vec<(String, String, Option<Value>)>>,
+    }
+    impl an5_adapters::VectorTransport for HybridClientTransport {
+        fn request_json(
+            &self,
+            method: &str,
+            url: &str,
+            _headers: &[(String, String)],
+            body: Option<&Value>,
+            _timeout_ms: u64,
+        ) -> VectorResult<Value> {
+            self.calls
+                .lock()
+                .unwrap()
+                .push((method.to_string(), url.to_string(), body.cloned()));
+            if url.ends_with("/api/collections/docs_gen/vectors") {
+                let count = body
+                    .and_then(|b| b.get("vectors"))
+                    .and_then(Value::as_array)
+                    .map(Vec::len)
+                    .unwrap_or(0);
+                return Ok(json!({ "added": count }));
+            }
+            if url.ends_with("/api/collections/docs_gen/search/text") {
+                return Ok(json!({ "results": [{ "id": 1, "distance": 0.08, "metadata": { "an5Id": "u1", "an5Model": "User" } }] }));
+            }
+            if url.ends_with("/api/collections/docs_gen/search/hybrid") {
+                return Ok(json!({
+                    "results": [
+                        { "id": 2, "distance": 0.01, "metadata": { "an5Id": "u2", "an5Model": "User" } },
+                        { "id": 1, "distance": 0.06, "metadata": { "an5Id": "u1", "an5Model": "User" } }
+                    ]
+                }));
+            }
+            Err(VectorProviderError {
+                provider: "nbase".into(),
+                status: Some(404),
+                message: format!("unexpected {method} {url}"),
+            })
+        }
+    }
+
+    let transport = Arc::new(HybridClientTransport { calls: Mutex::new(Vec::new()) });
+    let nbase_client = an5_adapters::HttpVectorClient::from_connection_string_with_transport(
+        "nbase://localhost:1307?collection=docs_gen",
+        transport.clone(),
+    ).unwrap();
+    let hybrid_client = sidecar.with_vector_store(Arc::new(nbase_client));
+    let hyb_indexed = hybrid_client.user().index_vectors_with_text(&IndexVectorsArgs {
+        vector_field: "embedding".into(),
+        collection: Some("docs_gen".into()),
+        ..Default::default()
+    }, Some("name")).await.unwrap();
+    assert_eq!(hyb_indexed, 2);
+
+    let txt_hits = hybrid_client.user().vector_search_hybrid(&UserHybridVectorSearchArgs {
+        text: Some("First".into()),
+        take: Some(2),
+        collection: Some("docs_gen".into()),
+        rerank: Some(true),
+        include_text: Some(true),
+        ..Default::default()
+    }).await.unwrap();
+    assert_eq!(txt_hits.len(), 1);
+    assert_eq!(txt_hits[0].0.id.as_deref(), Some("u1"));
+
+    let hyb_hits = hybrid_client.user().vector_search_hybrid(&UserHybridVectorSearchArgs {
+        vector: vec![0.0, 1.0, 0.0],
+        text: Some("Second".into()),
+        take: Some(2),
+        collection: Some("docs_gen".into()),
+        alpha: Some(0.7),
+        rrf_k: Some(60),
+        rerank: Some(true),
+        include_text: Some(true),
+        ..Default::default()
+    }).await.unwrap();
+    assert_eq!(hyb_hits.len(), 2);
+    assert_eq!(hyb_hits[0].0.id.as_deref(), Some("u2"));
+    {
+        let calls = transport.calls.lock().unwrap();
+        assert_eq!(calls[0].2.as_ref().unwrap()["vectors"][0]["text"].as_str(), Some("First"));
+        assert_eq!(calls[2].2.as_ref().unwrap()["alpha"].as_f64(), Some(0.7));
+    }
+
+    let _ = hybrid_client.adapter().disconnect().await;
     let _ = std::fs::remove_file(path);
 }
