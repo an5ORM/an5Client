@@ -532,6 +532,71 @@ namespace SmokeTest
             var fallbackSide = sideTable.VectorSearch(new List<double> { 1, 0 }, take: 2);
             Check("dense fallback on 503", fallbackSide[0].Id, "sd1");
             CheckThrows<HttpRequestException>("text-only propagates 503", () => sideTable.VectorSearch(null, take: 2, text: "AlphaCs"));
+
+            // Verify Qdrant, Chroma, Pinecone, Weaviate, and Milvus external vector store parity
+            var externalCases = new (string Name, string ConnStr, string ExpectedCols, Func<HttpRequestMessage, string, HttpResponseMessage> Handler)[]
+            {
+                ("qdrant", "qdrant://qdrant.local:6333/q_docs?apiKey=qk", "q1,q2", (req, _) =>
+                {
+                    if (req.RequestUri.AbsolutePath == "/healthz")
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"status\":\"ok\"}", Encoding.UTF8, "application/json") };
+                    if (req.RequestUri.AbsolutePath == "/collections")
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"result\":{\"collections\":[{\"name\":\"q1\"},{\"name\":\"q2\"}]}}", Encoding.UTF8, "application/json") };
+                    if (req.RequestUri.AbsolutePath == "/collections/q_docs/points/search")
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"result\":[{\"id\":\"rec1\",\"score\":0.9,\"payload\":{\"an5Id\":\"u_q\",\"email\":\"q@example.com\"}}]}", Encoding.UTF8, "application/json") };
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                }),
+                ("chroma", "chroma://chroma.local:8000/c_docs?token=ctok", "c1,c2", (req, _) =>
+                {
+                    if (req.RequestUri.AbsolutePath == "/api/v2/heartbeat")
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+                    if (req.RequestUri.AbsolutePath == "/api/v2/tenants/default_tenant/databases/default_database/collections")
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("[{\"name\":\"c1\"},{\"name\":\"c2\"}]", Encoding.UTF8, "application/json") };
+                    if (req.RequestUri.AbsolutePath == "/api/v2/tenants/default_tenant/databases/default_database/collections/c_docs")
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"id\":\"cid_c_docs\"}", Encoding.UTF8, "application/json") };
+                    if (req.RequestUri.AbsolutePath == "/api/v2/tenants/default_tenant/databases/default_database/collections/cid_c_docs/query")
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"ids\":[[\"User:u_c\"]],\"distances\":[[0.12]],\"metadatas\":[[{\"an5Id\":\"u_c\",\"email\":\"c@example.com\"}]]}", Encoding.UTF8, "application/json") };
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                }),
+                ("pinecone", "pinecone://idx.svc.pinecone.io/ns_cs?apiKey=pk", "ns1,ns2", (req, _) =>
+                {
+                    if (req.RequestUri.AbsolutePath == "/describe_index_stats")
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"namespaces\":{\"ns1\":{},\"ns2\":{}}}", Encoding.UTF8, "application/json") };
+                    if (req.RequestUri.AbsolutePath == "/query")
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"matches\":[{\"id\":\"User:u_p\",\"score\":0.88,\"metadata\":{\"an5Id\":\"u_p\",\"email\":\"p@example.com\"}}]}", Encoding.UTF8, "application/json") };
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                }),
+                ("weaviate", "weaviate://weaviate.local:8080/Article", "Article,Chunk", (req, _) =>
+                {
+                    if (req.RequestUri.AbsolutePath == "/v1/.well-known/ready")
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+                    if (req.RequestUri.AbsolutePath == "/v1/schema")
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"classes\":[{\"class\":\"Article\"},{\"class\":\"Chunk\"}]}", Encoding.UTF8, "application/json") };
+                    if (req.RequestUri.AbsolutePath == "/v1/graphql")
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"data\":{\"Get\":{\"Article\":[{\"an5Id\":\"u_w\",\"_additional\":{\"id\":\"wid1\",\"distance\":0.07}}]}}}", Encoding.UTF8, "application/json") };
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                }),
+                ("milvus", "milvus://milvus.local:19530/m_docs?dbName=db1", "m1,m2", (req, _) =>
+                {
+                    if (req.RequestUri.AbsolutePath == "/v2/vectordb/collections/list")
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"code\":0,\"data\":[\"m1\",{\"collectionName\":\"m2\"}]}", Encoding.UTF8, "application/json") };
+                    if (req.RequestUri.AbsolutePath == "/v2/vectordb/entities/search")
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"code\":0,\"data\":[{\"id\":\"User:u_m\",\"distance\":0.09,\"an5Id\":\"u_m\",\"email\":\"m@example.com\"}]}", Encoding.UTF8, "application/json") };
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                }),
+            };
+
+            foreach (var tc in externalCases)
+            {
+                var h = new MockVectorHandler { Handler = tc.Handler };
+                var ec = new An5DbContext(tc.ConnStr, new HttpClient(h));
+                Check($"{tc.Name} VectorStoreOnly", ec.VectorStoreOnly, true);
+                Check($"{tc.Name} VectorHealth ok", ec.VectorHealth()["ok"], true);
+                Check($"{tc.Name} ListVectorCollections", string.Join(",", ec.ListVectorCollections()), tc.ExpectedCols);
+                var hits = ec.User.VectorSearch(new VectorSearchArgs { Vector = new List<double> { 0.1, 0.9 }, Take = 1 });
+                Check($"{tc.Name} VectorSearch count", hits.Count, 1);
+                Check($"{tc.Name} VectorSearch id hydrated", string.IsNullOrEmpty(hits[0].Id), false);
+            }
         }
 
         private static void VectorSearchFallback(string dbPath)

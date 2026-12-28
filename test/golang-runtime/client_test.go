@@ -1161,4 +1161,122 @@ func TestGeneratedClientExternalVectorAndNBaseHybrid(t *testing.T) {
 	if _, err := sideDocs.VectorSearch(ctx, nil, an5.VectorSearchOptions{Text: "AlphaDoc"}); err == nil {
 		t.Fatal("expected text-only VectorSearch error when NBase returns 503")
 	}
+
+	// Verify Qdrant, Chroma, Pinecone, Weaviate, and Milvus external vector store parity.
+	providerCases := []struct {
+		name      string
+		connStr   string
+		expectedC string
+		handler   func(req *http.Request, body string) (int, string, error)
+	}{
+		{
+			name:      "qdrant",
+			connStr:   "qdrant://qdrant.local:6333/q_docs?apiKey=qk",
+			expectedC: "q1,q2",
+			handler: func(req *http.Request, body string) (int, string, error) {
+				if req.Header.Get("api-key") != "qk" {
+					return 401, `{"error":"missing key"}`, nil
+				}
+				switch req.URL.Path {
+				case "/healthz":
+					return 200, `{"status":"ok"}`, nil
+				case "/collections":
+					return 200, `{"result":{"collections":[{"name":"q1"},{"name":"q2"}]}}`, nil
+				case "/collections/q_docs/points/search":
+					return 200, `{"result":[{"id":"rec1","score":0.9,"payload":{"an5Id":"u_q","email":"q@example.com"}}]}`, nil
+				default:
+					return 404, `{}`, nil
+				}
+			},
+		},
+		{
+			name:      "chroma",
+			connStr:   "chroma://chroma.local:8000/c_docs?token=ctok",
+			expectedC: "c1,c2",
+			handler: func(req *http.Request, body string) (int, string, error) {
+				if req.Header.Get("Authorization") != "Bearer ctok" {
+					return 401, `{}`, nil
+				}
+				switch req.URL.Path {
+				case "/api/v2/heartbeat":
+					return 200, `{}`, nil
+				case "/api/v2/tenants/default_tenant/databases/default_database/collections":
+					return 200, `[{"name":"c1"},{"name":"c2"}]`, nil
+				case "/api/v2/tenants/default_tenant/databases/default_database/collections/c_docs":
+					return 200, `{"id":"cid_c_docs"}`, nil
+				case "/api/v2/tenants/default_tenant/databases/default_database/collections/cid_c_docs/query":
+					return 200, `{"ids":[["User:u_c"]],"distances":[[0.12]],"metadatas":[[{"an5Id":"u_c","email":"c@example.com"}]]}`, nil
+				default:
+					return 404, `{}`, nil
+				}
+			},
+		},
+		{
+			name:      "pinecone",
+			connStr:   "pinecone://idx.svc.pinecone.io/ns_go?apiKey=pk",
+			expectedC: "ns1,ns2",
+			handler: func(req *http.Request, body string) (int, string, error) {
+				switch req.URL.Path {
+				case "/describe_index_stats":
+					return 200, `{"namespaces":{"ns1":{},"ns2":{}}}`, nil
+				case "/query":
+					return 200, `{"matches":[{"id":"User:u_p","score":0.85,"metadata":{"an5Id":"u_p","email":"p@example.com"}}]}`, nil
+				default:
+					return 404, `{}`, nil
+				}
+			},
+		},
+		{
+			name:      "weaviate",
+			connStr:   "weaviate://weaviate.local:8080/Article",
+			expectedC: "Article,Chunk",
+			handler: func(req *http.Request, body string) (int, string, error) {
+				switch req.URL.Path {
+				case "/v1/.well-known/ready":
+					return 200, `{}`, nil
+				case "/v1/schema":
+					return 200, `{"classes":[{"class":"Article"},{"class":"Chunk"}]}`, nil
+				case "/v1/graphql":
+					return 200, `{"data":{"Get":{"Article":[{"an5Id":"u_w","_additional":{"id":"wid1","distance":0.07}}]}}}`, nil
+				default:
+					return 404, `{}`, nil
+				}
+			},
+		},
+		{
+			name:      "milvus",
+			connStr:   "milvus://milvus.local:19530/m_docs?dbName=db1",
+			expectedC: "m1,m2",
+			handler: func(req *http.Request, body string) (int, string, error) {
+				switch req.URL.Path {
+				case "/v2/vectordb/collections/list":
+					return 200, `{"code":0,"data":["m1",{"collectionName":"m2"}]}`, nil
+				case "/v2/vectordb/entities/search":
+					return 200, `{"code":0,"data":[{"id":"User:u_m","distance":0.09,"an5Id":"u_m","email":"m@example.com"}]}`, nil
+				default:
+					return 404, `{}`, nil
+				}
+			},
+		},
+	}
+
+	for _, tc := range providerCases {
+		pDoer := &mockVectorHTTPDoer{DoFn: tc.handler}
+		pCtx, err := an5.NewAn5DbContextVector(tc.connStr, pDoer)
+		if err != nil {
+			t.Fatalf("%s NewAn5DbContextVector failed: %v", tc.name, err)
+		}
+		pHealth, err := pCtx.VectorHealth(ctx)
+		if err != nil || pHealth["ok"] != true {
+			t.Fatalf("%s VectorHealth failed: %+v err=%v", tc.name, pHealth, err)
+		}
+		pCols, err := pCtx.ListVectorCollections(ctx)
+		if err != nil || strings.Join(pCols, ",") != tc.expectedC {
+			t.Fatalf("%s ListVectorCollections got %v (want %s) err=%v", tc.name, pCols, tc.expectedC, err)
+		}
+		pHits, err := pCtx.User.VectorSearch(ctx, []float64{0.1, 0.9}, an5.VectorSearchOptions{Take: 1})
+		if err != nil || len(pHits) != 1 || pHits[0].Id == "" {
+			t.Fatalf("%s VectorSearch failed: hits=%+v err=%v", tc.name, pHits, err)
+		}
+	}
 }
