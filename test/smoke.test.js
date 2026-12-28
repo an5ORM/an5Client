@@ -62,7 +62,11 @@ for (const [language, file] of [
 // Swift ships as a package rather than loose sources, because SwiftPM has no way to point a
 // target at an arbitrary directory the way a csproj or a go.mod does.
 assert.ok(fs.existsSync(path.join(root, 'swift', 'Package.swift')), 'Expected a generated SwiftPM manifest');
-assert.strictEqual(pkg.scripts.test, 'npm run build && node test/smoke.test.js', 'Expected smoke test to build first');
+assert.strictEqual(
+  pkg.scripts.test,
+  'npm run build && node test/smoke.test.js && node --test test/contract.test.js',
+  'Expected smoke test to build first and run contract checks'
+);
 assert.strictEqual(pkg.scripts['test:package:smoke'], 'node test/package-smoke.js', 'Expected package smoke test script');
 // The gate must build the generated sources and run them, or a client that
 // compiles but queries wrongly would still pass.

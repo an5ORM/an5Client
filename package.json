@@ -52,7 +52,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node test/smoke.test.js",
+    "test": "npm run build && node test/smoke.test.js && node --test test/contract.test.js",
     "test:package:smoke": "node test/package-smoke.js",
     "test:python": "node test/python-tests.js",
     "test:integration:live:python": "node test/python-tests.js --live-only",
