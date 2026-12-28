@@ -1,0 +1,266 @@
+{
+  "schemaVersion": "1.0.0",
+  "provider": "mssql",
+  "models": [
+    {
+      "name": "EmbeddingConfig",
+      "schemaName": "dbo",
+      "tableName": "embeddingconfigs",
+      "qualifiedTable": "[dbo].[embeddingconfigs]",
+      "isView": false,
+      "fields": [
+        {
+          "name": "id",
+          "ts": "string",
+          "sql": "NVARCHAR(1000)",
+          "isOptional": false,
+          "hasDefault": true,
+          "isId": true,
+          "description": "Primary key"
+        },
+        {
+          "name": "provider",
+          "ts": "string",
+          "sql": "NVARCHAR(100)",
+          "isOptional": false,
+          "hasDefault": false,
+          "isId": false,
+          "description": "Embedding provider: openai, cohere, custom"
+        },
+        {
+          "name": "apiKey",
+          "ts": "string",
+          "sql": "NVARCHAR(4000)",
+          "isOptional": false,
+          "hasDefault": false,
+          "isId": false,
+          "description": "API key for the embedding service"
+        },
+        {
+          "name": "model",
+          "ts": "string",
+          "sql": "NVARCHAR(500)",
+          "isOptional": true,
+          "hasDefault": false,
+          "isId": false,
+          "description": "Model name, e.g. text-embedding-3-small"
+        },
+        {
+          "name": "endpoint",
+          "ts": "string",
+          "sql": "NVARCHAR(2000)",
+          "isOptional": true,
+          "hasDefault": false,
+          "isId": false,
+          "description": "Custom endpoint URL"
+        },
+        {
+          "name": "isActive",
+          "ts": "boolean",
+          "sql": "BIT",
+          "isOptional": false,
+          "hasDefault": true,
+          "isId": false,
+          "description": "Whether this config is active"
+        },
+        {
+          "name": "createdAt",
+          "ts": "Date",
+          "sql": "DATETIME2",
+          "isOptional": false,
+          "hasDefault": true,
+          "isId": false,
+          "description": "Creation timestamp"
+        },
+        {
+          "name": "updatedAt",
+          "ts": "Date",
+          "sql": "DATETIME2",
+          "isOptional": false,
+          "hasDefault": true,
+          "isId": false,
+          "description": "Last update timestamp"
+        }
+      ],
+      "relations": [],
+      "description": "Embedding provider configuration. Stores API keys and model settings for RAG features."
+    },
+    {
+      "name": "LlmConfig",
+      "schemaName": "dbo",
+      "tableName": "llmconfigs",
+      "qualifiedTable": "[dbo].[llmconfigs]",
+      "isView": false,
+      "fields": [
+        {
+          "name": "id",
+          "ts": "string",
+          "sql": "NVARCHAR(1000)",
+          "isOptional": false,
+          "hasDefault": true,
+          "isId": true,
+          "description": "Primary key"
+        },
+        {
+          "name": "provider",
+          "ts": "string",
+          "sql": "NVARCHAR(100)",
+          "isOptional": false,
+          "hasDefault": false,
+          "isId": false,
+          "description": "LLM provider: openai, gemini, custom, azure"
+        },
+        {
+          "name": "apiKey",
+          "ts": "string",
+          "sql": "NVARCHAR(4000)",
+          "isOptional": false,
+          "hasDefault": false,
+          "isId": false,
+          "description": "API key for the LLM provider"
+        },
+        {
+          "name": "model",
+          "ts": "string",
+          "sql": "NVARCHAR(500)",
+          "isOptional": true,
+          "hasDefault": false,
+          "isId": false,
+          "description": "Model name, e.g. gpt-4o, gemini-2.5-flash"
+        },
+        {
+          "name": "endpoint",
+          "ts": "string",
+          "sql": "NVARCHAR(2000)",
+          "isOptional": true,
+          "hasDefault": false,
+          "isId": false,
+          "description": "Custom endpoint URL"
+        },
+        {
+          "name": "isActive",
+          "ts": "boolean",
+          "sql": "BIT",
+          "isOptional": false,
+          "hasDefault": true,
+          "isId": false,
+          "description": "Whether this config is active"
+        },
+        {
+          "name": "createdAt",
+          "ts": "Date",
+          "sql": "DATETIME2",
+          "isOptional": false,
+          "hasDefault": true,
+          "isId": false,
+          "description": "Creation timestamp"
+        },
+        {
+          "name": "updatedAt",
+          "ts": "Date",
+          "sql": "DATETIME2",
+          "isOptional": false,
+          "hasDefault": true,
+          "isId": false,
+          "description": "Last update timestamp"
+        }
+      ],
+      "relations": [],
+      "description": "LLM provider configuration. Stores API keys and model settings for AI features."
+    },
+    {
+      "name": "User",
+      "schemaName": "dbo",
+      "tableName": "users",
+      "qualifiedTable": "[dbo].[users]",
+      "isView": false,
+      "fields": [
+        {
+          "name": "id",
+          "ts": "string",
+          "sql": "NVARCHAR(1000)",
+          "isOptional": false,
+          "hasDefault": true,
+          "isId": true,
+          "description": "Primary key for the User table (auto-generated UUID)"
+        },
+        {
+          "name": "email",
+          "ts": "string",
+          "sql": "NVARCHAR(255)",
+          "isOptional": false,
+          "hasDefault": false,
+          "isId": false,
+          "description": "Unique email address used for login and notifications"
+        },
+        {
+          "name": "name",
+          "ts": "string",
+          "sql": "NVARCHAR(255)",
+          "isOptional": true,
+          "hasDefault": false,
+          "isId": false,
+          "description": "Display name of the user"
+        },
+        {
+          "name": "createdAt",
+          "ts": "Date",
+          "sql": "DATETIME2",
+          "isOptional": false,
+          "hasDefault": true,
+          "isId": false,
+          "description": "Timestamp when the user profile was created"
+        }
+      ],
+      "relations": [],
+      "description": "Represents a registered user in the database."
+    },
+    {
+      "name": "Order",
+      "schemaName": "dbo",
+      "tableName": "orders",
+      "qualifiedTable": "[dbo].[orders]",
+      "isView": false,
+      "fields": [
+        {
+          "name": "id",
+          "ts": "string",
+          "sql": "NVARCHAR(1000)",
+          "isOptional": false,
+          "hasDefault": true,
+          "isId": true,
+          "description": "Primary key for the Order table (auto-generated UUID)"
+        },
+        {
+          "name": "userId",
+          "ts": "string",
+          "sql": "NVARCHAR(1000)",
+          "isOptional": false,
+          "hasDefault": false,
+          "isId": false,
+          "description": "Foreign key linking to the User model who placed the order"
+        },
+        {
+          "name": "total",
+          "ts": "number",
+          "sql": "INT",
+          "isOptional": false,
+          "hasDefault": true,
+          "isId": false,
+          "description": "Total cost amount of the order"
+        },
+        {
+          "name": "createdAt",
+          "ts": "Date",
+          "sql": "DATETIME2",
+          "isOptional": false,
+          "hasDefault": true,
+          "isId": false,
+          "description": "The date and time when the order was created."
+        }
+      ],
+      "relations": [],
+      "description": "Represents a customer order in the system."
+    }
+  ]
+}

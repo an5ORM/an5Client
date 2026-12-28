@@ -1,7 +1,8 @@
 "use strict";
 // This file is auto-generated. Do not edit directly.
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.relationMap = exports.modelFields = exports.modelDescriptions = exports.modelToTable = void 0;
+exports.relationMap = exports.modelFields = exports.modelDescriptions = exports.modelToTable = exports.contractVersion = void 0;
+exports.contractVersion = "1.0.0";
 exports.modelToTable = {
     EmbeddingConfig: "[dbo].[embeddingconfigs]",
     embeddingConfig: "[dbo].[embeddingconfigs]",

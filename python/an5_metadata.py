@@ -1,5 +1,7 @@
 # This file is auto-generated. Do not edit directly.
 
+CONTRACT_VERSION = "1.0.0"
+
 MODEL_TO_TABLE = {
     "embeddingConfig": "[dbo].[embeddingconfigs]",
     "embedding_config": "[dbo].[embeddingconfigs]",
