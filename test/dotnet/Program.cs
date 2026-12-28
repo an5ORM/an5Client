@@ -435,6 +435,8 @@ namespace SmokeTest
                 {
                     if (req.RequestUri.AbsolutePath == "/health")
                         return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"status\":\"ok\"}", Encoding.UTF8, "application/json") };
+                    if (req.RequestUri.AbsolutePath == "/api/collections")
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"collections\":[{\"name\":\"docs\"},{\"name\":\"kb_cs\"}]}", Encoding.UTF8, "application/json") };
                     if (req.RequestUri.AbsolutePath == "/api/collections/docs/search/text")
                         return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"results\":[{\"id\":\"901\",\"distance\":0.11,\"metadata\":{\"an5Id\":\"vu1\",\"an5Model\":\"User\",\"email\":\"vu1@example.com\",\"name\":\"CsOne\"}}]}", Encoding.UTF8, "application/json") };
                     if (req.RequestUri.AbsolutePath == "/api/collections/custom_cs/search/hybrid")
@@ -448,6 +450,8 @@ namespace SmokeTest
             var health = vecCtx.VectorHealth();
             Check("vector health ok", health["ok"], true);
             Check("vector health bearer", vecHandler.Calls[0].Auth, "Bearer tok-cs");
+            Check("list vector collections", string.Join(",", vecCtx.ListVectorCollections()), "docs,kb_cs");
+            Check("unconfigured ListVectorCollections empty", new An5DbContext($"sqlite:{dbPath}").ListVectorCollections().Count, 0);
             CheckThrows<InvalidOperationException>("reject relational Count in vectorOnly mode", () => vecCtx.Users.Count());
             CheckThrows<InvalidOperationException>("reject IndexVectors in vectorOnly mode", () => vecCtx.Users.IndexVectors());
 

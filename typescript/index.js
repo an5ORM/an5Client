@@ -37,5 +37,6 @@ class An5Client {
     $executeRaw(_queryParts, ..._values) { return Promise.resolve(0); }
     $executeRawUnsafe(_query, ..._values) { return Promise.resolve(0); }
     $vectorHealth() { return Promise.resolve({ ok: false, error: 'No vector store configured.' }); }
+    $listVectorCollections() { return Promise.resolve([]); }
 }
 exports.An5Client = An5Client;

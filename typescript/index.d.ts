@@ -118,6 +118,7 @@ export declare class An5Client {
         error?: string;
         [key: string]: any;
     }>;
+    $listVectorCollections(): Promise<string[]>;
     EmbeddingConfig: EmbeddingConfigTypes.EmbeddingConfigTableClient;
     embeddingConfig: EmbeddingConfigTypes.EmbeddingConfigTableClient;
     EmbeddingConfigs: EmbeddingConfigTypes.EmbeddingConfigTableClient;

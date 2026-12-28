@@ -23,6 +23,7 @@ assert.ok(fs.existsSync(path.join(root, 'test', 'package-smoke.js')), 'Expected 
 
 const client = require(entry);
 assert.strictEqual(typeof client.An5Client, 'function', 'Expected An5Client runtime export');
+assert.strictEqual(typeof client.An5Client.prototype.$listVectorCollections, 'function', 'Expected An5Client.$listVectorCollections prototype method');
 assert.ok(client.An5, 'Expected An5 namespace runtime export');
 
 const dts = fs.readFileSync(types, 'utf8');

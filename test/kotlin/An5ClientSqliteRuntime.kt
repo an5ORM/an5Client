@@ -274,6 +274,7 @@ object An5ClientSqliteRuntime {
                 vecCalls.add("$method $url ${body ?: ""}")
                 when {
                     url.endsWith("/health") -> "{\"status\":\"ok\"}"
+                    url.endsWith("/api/collections") -> "{\"collections\":[{\"name\":\"col_kt\"},{\"name\":\"kb_kt\"}]}"
                     url.endsWith("/search/text") -> "{\"results\":[{\"id\":\"User:ku1\",\"distance\":0.09,\"metadata\":{\"an5Id\":\"ku1\",\"an5Model\":\"User\"}}]}"
                     url.endsWith("/search/hybrid") -> "{\"results\":[{\"id\":\"User:ku2\",\"distance\":0.01,\"metadata\":{\"an5Id\":\"ku2\",\"an5Model\":\"User\"}},{\"id\":\"User:ku1\",\"distance\":0.07,\"metadata\":{\"an5Id\":\"ku1\",\"an5Model\":\"User\"}}]}"
                     url.endsWith("/search") -> "{\"results\":[{\"id\":\"User:ku2\",\"distance\":0.01,\"metadata\":{\"an5Id\":\"ku2\",\"an5Model\":\"User\"}},{\"id\":\"User:ku1\",\"distance\":0.22,\"metadata\":{\"an5Id\":\"ku1\",\"an5Model\":\"User\"}}]}"
@@ -282,6 +283,7 @@ object An5ClientSqliteRuntime {
             }
             db.withVectorStore(sidecarStore)
             checkEquals("kotlin vectorHealth ok", db.vectorHealth()["ok"], true)
+            checkEquals("kotlin listVectorCollections", db.listVectorCollections(), listOf("col_kt", "kb_kt"))
             checkEquals("kotlin isVectorStoreOnly false", db.isVectorStoreOnly, false)
             checkEquals(
                 "kotlin ModelClient.indexVectors",

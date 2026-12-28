@@ -294,6 +294,7 @@ public final class An5ClientSqliteRuntime {
           (method, url, headers, body, timeout) -> {
             vecUrls.add(method + " " + url + " " + (body == null ? "" : body));
             if (url.endsWith("/health")) return "{\"status\":\"ok\"}";
+            if (url.endsWith("/api/collections")) return "{\"collections\":[{\"name\":\"col_java\"},{\"name\":\"kb_java\"}]}";
             if (url.endsWith("/search/text")) {
               return "{\"results\":[{\"id\":\"User:vu1\",\"distance\":0.09,\"metadata\":{\"an5Id\":\"vu1\",\"an5Model\":\"User\"}}]}";
             }
@@ -307,6 +308,7 @@ public final class An5ClientSqliteRuntime {
           });
       db.withVectorStore(sidecarStore);
       checkEquals("sidecar vectorHealth ok", Boolean.TRUE, db.vectorHealth().get("ok"));
+      checkEquals("generated listVectorCollections", List.of("col_java", "kb_java"), db.listVectorCollections());
       checkEquals("sidecar isVectorStoreOnly false", false, db.isVectorStoreOnly());
       int indexedCount = db.getUser().indexVectors("embedding", "name", null, 10, 50, "col_java", "ns_java");
       checkEquals("generated ModelClient.indexVectors count", indexedCount, 2);

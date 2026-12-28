@@ -458,6 +458,9 @@ async fn generated_client_external_vector_store_routing() {
                 .lock()
                 .unwrap()
                 .push((method.to_string(), url.to_string(), body.cloned()));
+            if url.ends_with("/api/collections") {
+                return Ok(json!({ "collections": [{ "name": "docs_gen" }, { "name": "kb_gen" }] }));
+            }
             if url.ends_with("/api/collections/docs_gen/vectors") {
                 let count = body
                     .and_then(|b| b.get("vectors"))
@@ -527,6 +530,7 @@ async fn generated_client_external_vector_store_routing() {
         assert_eq!(calls[0].2.as_ref().unwrap()["vectors"][0]["text"].as_str(), Some("First"));
         assert_eq!(calls[2].2.as_ref().unwrap()["alpha"].as_f64(), Some(0.7));
     }
+    assert_eq!(hybrid_client.list_vector_collections().await.unwrap(), vec!["docs_gen", "kb_gen"]);
 
     let _ = hybrid_client.adapter().disconnect().await;
     let _ = std::fs::remove_file(path);

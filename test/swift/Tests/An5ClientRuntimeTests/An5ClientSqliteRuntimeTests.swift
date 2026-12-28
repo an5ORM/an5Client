@@ -188,6 +188,9 @@ final class An5ClientSqliteRuntimeTests: XCTestCase {
             if url.hasSuffix("/health") {
                 return (200, Data("{\"status\":\"ok\"}".utf8))
             }
+            if url.hasSuffix("/api/collections") {
+                return (200, Data("{\"collections\":[{\"name\":\"col_swift\"},{\"name\":\"kb_swift\"}]}".utf8))
+            }
             if url.hasSuffix("/search/text") {
                 return (200, Data("{\"results\":[{\"id\":\"User:su1\",\"distance\":0.08,\"metadata\":{\"an5Id\":\"su1\",\"an5Model\":\"User\"}}]}".utf8))
             }
@@ -205,6 +208,7 @@ final class An5ClientSqliteRuntimeTests: XCTestCase {
         db.withVectorStore(store)
         XCTAssertFalse(db.isVectorStoreOnly)
         XCTAssertEqual(db.vectorHealth()["ok"] as? Bool, true)
+        XCTAssertEqual(try db.listVectorCollections(), ["col_swift", "kb_swift"])
         XCTAssertEqual(try db.user.indexVectors(vectorField: "embedding", collection: "col_swift", namespace: "ns_swift", textField: "name"), 2)
         XCTAssertTrue(recorded.snapshot().contains(where: { $0.contains("SwOne") }))
         let swiftHits = try db.user.vectorSearch([0.0, 1.0], take: 2, vectorField: "embedding", collection: "col_swift", namespace: "ns_swift")

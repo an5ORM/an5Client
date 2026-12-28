@@ -47,6 +47,18 @@ class GeneratedClientRuntime(unittest.TestCase):
             self.assertEqual(client.user.count(), 0)
             self.assertFalse(client.vector_store_only)
             self.assertEqual(client.vector_health()["ok"], False)
+            self.assertEqual(client.list_vector_collections(), [])
+
+            class _StubVec:
+                def list_vector_collections(self):
+                    return ["docs_py", "kb_py"]
+
+                def health(self):
+                    return {"ok": True, "provider": "mock"}
+
+            client.set_vector_store(_StubVec())
+            self.assertEqual(client.list_vector_collections(), ["docs_py", "kb_py"])
+            client.set_vector_store(None)
 
         vec_only = An5Client("qdrant://localhost:6333/docs")
         self.assertTrue(vec_only.vector_store_only)

@@ -1016,6 +1016,8 @@ func TestGeneratedClientExternalVectorAndNBaseHybrid(t *testing.T) {
 			switch req.URL.Path {
 			case "/health":
 				return 200, `{"status":"ok"}`, nil
+			case "/api/collections":
+				return 200, `{"collections":[{"name":"docs"},{"name":"kb_go"}]}`, nil
 			case "/api/collections/docs/search/text":
 				return 200, `{"results":[{"id":"999","distance":0.12,"metadata":{"an5Id":"vu1","an5Model":"User","email":"vu1@example.com","name":"GoOne"}}]}`, nil
 			case "/api/collections/custom_go/search/hybrid":
@@ -1036,6 +1038,10 @@ func TestGeneratedClientExternalVectorAndNBaseHybrid(t *testing.T) {
 	health, err := vecCtx.VectorHealth(ctx)
 	if err != nil || health["ok"] != true || doer.Calls[0].Auth != "Bearer tok-go" {
 		t.Fatalf("unexpected VectorHealth=%+v err=%v calls=%+v", health, err, doer.Calls)
+	}
+	cols, err := vecCtx.ListVectorCollections(ctx)
+	if err != nil || len(cols) != 2 || cols[0] != "docs" || cols[1] != "kb_go" {
+		t.Fatalf("unexpected ListVectorCollections=%+v err=%v", cols, err)
 	}
 	if _, err := vecCtx.User.Count(ctx, nil); err == nil {
 		t.Fatal("expected vector-only Count to fail cleanly")

@@ -91,3 +91,6 @@ class An5Client:
 
     def vector_health(self) -> Dict[str, Any]:
         return self.adapter.vector_health()
+
+    def list_vector_collections(self) -> List[str]:
+        return self.adapter.list_vector_collections()
