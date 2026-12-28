@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- **Regenerated Python `An5Client` with context-manager lifecycle and `view()` parity (`python/an5_client.py`, `test/python-sqlite-runtime.py`)**: Regenerated `python/an5_client.py` from `@an5/orm` to import `ViewClient` unconditionally and expose `view(name)`, `close()`, `__enter__()`, and `__exit__()`, and added SQLite `:memory:` `with An5Client(...)` and `client.view(...)` runtime tests in `test/python-sqlite-runtime.py`.
 - **End-to-end schema IR contract regression tests (`test/contract.test.js`, `package.json`, `test/smoke.test.js`)**: Verified `an5-ir.json` matches `@an5/orm`'s `an5-ir.schema.json` contract (`schemaVersion: "1.0.0"`), TS/Python generated metadata (`contractVersion` / `CONTRACT_VERSION`) stay in sync, and `@an5/adapters` `assertCompatibleContractVersion` / `setAdapterMetadata` reject mismatched major versions and malformed values.
 - **npm provenance attestation in release workflow (`.github/workflows/ci-release.yml`)**: Enabled `permissions: { contents: read, id-token: write }` and `npm publish --provenance --access public` on the `publish-npm` job for supply-chain verification on future npm releases.
 - **Regenerated TypeScript & Python clients with versioned schema IR (`typescript/an5-ir.json`) and `contractVersion` / `CONTRACT_VERSION` metadata**: Regenerated clients from `@an5/orm` to emit `an5-ir.json` (`schemaVersion: "1.0.0"`), `export const contractVersion = "1.0.0"`, and `CONTRACT_VERSION = "1.0.0"` (forwarded to `set_adapter_metadata({"contract_version": CONTRACT_VERSION})`).

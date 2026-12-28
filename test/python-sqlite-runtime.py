@@ -59,6 +59,18 @@ class GeneratedClientRuntime(unittest.TestCase):
             client.set_vector_store(_StubVec())
             self.assertEqual(client.list_vector_collections(), ["docs_py", "kb_py"])
             client.set_vector_store(None)
+            client.close()
+
+        with An5Client("sqlite::memory:") as mem_client:
+            mem_client.execute_raw("CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT)")
+            mem_client.execute_raw("CREATE VIEW user_view AS SELECT id, email, name FROM users")
+            mem_client.user.create({"id": "m1", "email": "mem@example.com", "name": "Memory"})
+            self.assertIsNotNone(mem_client.adapter._conn)
+            view_rows = mem_client.view("user_view").find_many(order_by={"email": "asc"})
+            self.assertEqual([r["email"] for r in view_rows], ["mem@example.com"])
+            with self.assertRaises(Exception):
+                mem_client.view("user_view").delete_many()
+        self.assertIsNone(mem_client.adapter._conn)
 
         vec_only = An5Client("qdrant://localhost:6333/docs")
         self.assertTrue(vec_only.vector_store_only)
@@ -292,7 +304,7 @@ def _run_live_generated_client_suite(test_case: unittest.TestCase, dialect: str,
         skipped = client.user.find_many(order_by=UserOrderByInput(email="asc"), skip=1)
         test_case.assertEqual([r["email"] for r in skipped], ["bob@example.com", "carol@example.com"])
 
-        view_rows = client.adapter.view(active_view).find_many(order_by={"email": "asc"})
+        view_rows = client.view(active_view).find_many(order_by={"email": "asc"})
         test_case.assertEqual([r["email"] for r in view_rows], ["alice@example.com", "bob@example.com"])
 
         now = datetime(2026, 2, 1, 0, 0, tzinfo=timezone.utc)
@@ -336,7 +348,7 @@ def _run_live_generated_client_suite(test_case: unittest.TestCase, dialect: str,
             except Exception:
                 pass
         try:
-            client.adapter.close()
+            client.close()
         except Exception:
             pass
         set_adapter_metadata({"model_to_table": MODEL_TO_TABLE, "model_fields": MODEL_FIELDS, "relation_map": RELATION_MAP})
