@@ -143,6 +143,7 @@ class EmbeddingConfigFindManyArgs:
     order_by: Optional[EmbeddingConfigOrderByInput] = None
     take: Optional[int] = None
     skip: int = 0
+    distinct: Optional[Union[str, List[str]]] = None
     select: Optional[Union[List[str], Dict[str, Any]]] = None
     include: Optional[Union['EmbeddingConfigInclude', Dict[str, Any]]] = None
 
@@ -151,6 +152,7 @@ class EmbeddingConfigFindFirstArgs:
     """ORM-style args for EmbeddingConfig.find_first()."""
     where: Optional[EmbeddingConfigWhereInput] = None
     order_by: Optional[EmbeddingConfigOrderByInput] = None
+    distinct: Optional[Union[str, List[str]]] = None
     select: Optional[Union[List[str], Dict[str, Any]]] = None
     include: Optional[Union['EmbeddingConfigInclude', Dict[str, Any]]] = None
 
@@ -260,6 +262,7 @@ class LlmConfigFindManyArgs:
     order_by: Optional[LlmConfigOrderByInput] = None
     take: Optional[int] = None
     skip: int = 0
+    distinct: Optional[Union[str, List[str]]] = None
     select: Optional[Union[List[str], Dict[str, Any]]] = None
     include: Optional[Union['LlmConfigInclude', Dict[str, Any]]] = None
 
@@ -268,6 +271,7 @@ class LlmConfigFindFirstArgs:
     """ORM-style args for LlmConfig.find_first()."""
     where: Optional[LlmConfigWhereInput] = None
     order_by: Optional[LlmConfigOrderByInput] = None
+    distinct: Optional[Union[str, List[str]]] = None
     select: Optional[Union[List[str], Dict[str, Any]]] = None
     include: Optional[Union['LlmConfigInclude', Dict[str, Any]]] = None
 
@@ -361,6 +365,7 @@ class UserFindManyArgs:
     order_by: Optional[UserOrderByInput] = None
     take: Optional[int] = None
     skip: int = 0
+    distinct: Optional[Union[str, List[str]]] = None
     select: Optional[Union[List[str], Dict[str, Any]]] = None
     include: Optional[Union['UserInclude', Dict[str, Any]]] = None
 
@@ -369,6 +374,7 @@ class UserFindFirstArgs:
     """ORM-style args for User.find_first()."""
     where: Optional[UserWhereInput] = None
     order_by: Optional[UserOrderByInput] = None
+    distinct: Optional[Union[str, List[str]]] = None
     select: Optional[Union[List[str], Dict[str, Any]]] = None
     include: Optional[Union['UserInclude', Dict[str, Any]]] = None
 
@@ -458,6 +464,7 @@ class OrderFindManyArgs:
     order_by: Optional[OrderOrderByInput] = None
     take: Optional[int] = None
     skip: int = 0
+    distinct: Optional[Union[str, List[str]]] = None
     select: Optional[Union[List[str], Dict[str, Any]]] = None
     include: Optional[Union['OrderInclude', Dict[str, Any]]] = None
 
@@ -466,6 +473,7 @@ class OrderFindFirstArgs:
     """ORM-style args for Order.find_first()."""
     where: Optional[OrderWhereInput] = None
     order_by: Optional[OrderOrderByInput] = None
+    distinct: Optional[Union[str, List[str]]] = None
     select: Optional[Union[List[str], Dict[str, Any]]] = None
     include: Optional[Union['OrderInclude', Dict[str, Any]]] = None
 

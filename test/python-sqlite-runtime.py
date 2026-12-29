@@ -19,8 +19,10 @@ from an5_orm_types import (
     IntFilter,
     NumberFilter,
     OrderAggregateHavingInput,
+    OrderFindManyArgs,
     OrderGroupByArgs,
     OrderInclude,
+    OrderOrderByInput,
     StringFilter,
     UserCreateInput,
     UserFindFirstArgs,
@@ -168,6 +170,11 @@ class GeneratedClientRuntime(unittest.TestCase):
             self.assertEqual(grouped[0]["userId"], created_a["id"])
             self.assertEqual(grouped[0]["_count"], {"_all": 2, "createdAt": 1})
             self.assertEqual(grouped[0]["_sum"]["total"], 150.0)
+
+            distinct_orders = client.order.find_many(
+                OrderFindManyArgs(distinct="user_id", order_by=OrderOrderByInput(total="desc"))
+            )
+            self.assertEqual([o["id"] for o in distinct_orders], ["o2", "o3"])
 
             # Typed UserInclude, OrderInclude & UserFindUniqueArgs on generated an5Client schema
             self.assertTrue(UserInclude._an5_include)

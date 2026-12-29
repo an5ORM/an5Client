@@ -52,6 +52,7 @@ export type EmbeddingConfigUpdateInput = {
     createdAt?: Date | string;
     updatedAt?: Date | string;
 };
+export type EmbeddingConfigScalarFieldEnum = 'id' | 'provider' | 'apiKey' | 'model' | 'endpoint' | 'isActive' | 'createdAt' | 'updatedAt';
 export type EmbeddingConfigOrderByInput = {
     id?: An5.SortOrder;
     provider?: An5.SortOrder;
@@ -67,12 +68,14 @@ export type EmbeddingConfigFindManyArgs = {
     orderBy?: EmbeddingConfigOrderByInput | EmbeddingConfigOrderByInput[];
     take?: number;
     skip?: number;
+    distinct?: EmbeddingConfigScalarFieldEnum | EmbeddingConfigScalarFieldEnum[];
     include?: EmbeddingConfigInclude;
     select?: EmbeddingConfigSelect;
 };
 export type EmbeddingConfigFindFirstArgs = {
     where?: EmbeddingConfigWhereInput;
     orderBy?: EmbeddingConfigOrderByInput | EmbeddingConfigOrderByInput[];
+    distinct?: EmbeddingConfigScalarFieldEnum | EmbeddingConfigScalarFieldEnum[];
     include?: EmbeddingConfigInclude;
     select?: EmbeddingConfigSelect;
 };
@@ -104,7 +107,6 @@ export type EmbeddingConfigDeleteArgs = {
     include?: EmbeddingConfigInclude;
     select?: EmbeddingConfigSelect;
 };
-export type EmbeddingConfigScalarFieldEnum = 'id' | 'provider' | 'apiKey' | 'model' | 'endpoint' | 'isActive' | 'createdAt' | 'updatedAt';
 export type EmbeddingConfigAggregateArgs = {
     where?: EmbeddingConfigWhereInput;
     _count?: true | {

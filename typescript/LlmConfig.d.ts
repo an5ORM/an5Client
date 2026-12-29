@@ -52,6 +52,7 @@ export type LlmConfigUpdateInput = {
     createdAt?: Date | string;
     updatedAt?: Date | string;
 };
+export type LlmConfigScalarFieldEnum = 'id' | 'provider' | 'apiKey' | 'model' | 'endpoint' | 'isActive' | 'createdAt' | 'updatedAt';
 export type LlmConfigOrderByInput = {
     id?: An5.SortOrder;
     provider?: An5.SortOrder;
@@ -67,12 +68,14 @@ export type LlmConfigFindManyArgs = {
     orderBy?: LlmConfigOrderByInput | LlmConfigOrderByInput[];
     take?: number;
     skip?: number;
+    distinct?: LlmConfigScalarFieldEnum | LlmConfigScalarFieldEnum[];
     include?: LlmConfigInclude;
     select?: LlmConfigSelect;
 };
 export type LlmConfigFindFirstArgs = {
     where?: LlmConfigWhereInput;
     orderBy?: LlmConfigOrderByInput | LlmConfigOrderByInput[];
+    distinct?: LlmConfigScalarFieldEnum | LlmConfigScalarFieldEnum[];
     include?: LlmConfigInclude;
     select?: LlmConfigSelect;
 };
@@ -104,7 +107,6 @@ export type LlmConfigDeleteArgs = {
     include?: LlmConfigInclude;
     select?: LlmConfigSelect;
 };
-export type LlmConfigScalarFieldEnum = 'id' | 'provider' | 'apiKey' | 'model' | 'endpoint' | 'isActive' | 'createdAt' | 'updatedAt';
 export type LlmConfigAggregateArgs = {
     where?: LlmConfigWhereInput;
     _count?: true | {

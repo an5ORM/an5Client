@@ -32,6 +32,7 @@ export type UserUpdateInput = {
     name?: string | null;
     createdAt?: Date | string;
 };
+export type UserScalarFieldEnum = 'id' | 'email' | 'name' | 'createdAt';
 export type UserOrderByInput = {
     id?: An5.SortOrder;
     email?: An5.SortOrder;
@@ -43,12 +44,14 @@ export type UserFindManyArgs = {
     orderBy?: UserOrderByInput | UserOrderByInput[];
     take?: number;
     skip?: number;
+    distinct?: UserScalarFieldEnum | UserScalarFieldEnum[];
     include?: UserInclude;
     select?: UserSelect;
 };
 export type UserFindFirstArgs = {
     where?: UserWhereInput;
     orderBy?: UserOrderByInput | UserOrderByInput[];
+    distinct?: UserScalarFieldEnum | UserScalarFieldEnum[];
     include?: UserInclude;
     select?: UserSelect;
 };
@@ -80,7 +83,6 @@ export type UserDeleteArgs = {
     include?: UserInclude;
     select?: UserSelect;
 };
-export type UserScalarFieldEnum = 'id' | 'email' | 'name' | 'createdAt';
 export type UserAggregateArgs = {
     where?: UserWhereInput;
     _count?: true | {

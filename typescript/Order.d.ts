@@ -32,6 +32,7 @@ export type OrderUpdateInput = {
     total?: number | An5.IntFieldUpdateOperationsInput;
     createdAt?: Date | string;
 };
+export type OrderScalarFieldEnum = 'id' | 'userId' | 'total' | 'createdAt';
 export type OrderOrderByInput = {
     id?: An5.SortOrder;
     userId?: An5.SortOrder;
@@ -43,12 +44,14 @@ export type OrderFindManyArgs = {
     orderBy?: OrderOrderByInput | OrderOrderByInput[];
     take?: number;
     skip?: number;
+    distinct?: OrderScalarFieldEnum | OrderScalarFieldEnum[];
     include?: OrderInclude;
     select?: OrderSelect;
 };
 export type OrderFindFirstArgs = {
     where?: OrderWhereInput;
     orderBy?: OrderOrderByInput | OrderOrderByInput[];
+    distinct?: OrderScalarFieldEnum | OrderScalarFieldEnum[];
     include?: OrderInclude;
     select?: OrderSelect;
 };
@@ -80,7 +83,6 @@ export type OrderDeleteArgs = {
     include?: OrderInclude;
     select?: OrderSelect;
 };
-export type OrderScalarFieldEnum = 'id' | 'userId' | 'total' | 'createdAt';
 export type OrderAggregateArgs = {
     where?: OrderWhereInput;
     _count?: true | {
