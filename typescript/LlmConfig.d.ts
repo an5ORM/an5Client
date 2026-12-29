@@ -53,6 +53,16 @@ export type LlmConfigUpdateInput = {
     updatedAt?: Date | string;
 };
 export type LlmConfigScalarFieldEnum = 'id' | 'provider' | 'apiKey' | 'model' | 'endpoint' | 'isActive' | 'createdAt' | 'updatedAt';
+export type LlmConfigOmit = {
+    id?: boolean;
+    provider?: boolean;
+    apiKey?: boolean;
+    model?: boolean;
+    endpoint?: boolean;
+    isActive?: boolean;
+    createdAt?: boolean;
+    updatedAt?: boolean;
+};
 export type LlmConfigOrderByInput = {
     id?: An5.SortOrder;
     provider?: An5.SortOrder;
@@ -71,6 +81,7 @@ export type LlmConfigFindManyArgs = {
     distinct?: LlmConfigScalarFieldEnum | LlmConfigScalarFieldEnum[];
     include?: LlmConfigInclude;
     select?: LlmConfigSelect;
+    omit?: LlmConfigOmit;
 };
 export type LlmConfigFindFirstArgs = {
     where?: LlmConfigWhereInput;
@@ -78,22 +89,26 @@ export type LlmConfigFindFirstArgs = {
     distinct?: LlmConfigScalarFieldEnum | LlmConfigScalarFieldEnum[];
     include?: LlmConfigInclude;
     select?: LlmConfigSelect;
+    omit?: LlmConfigOmit;
 };
 export type LlmConfigFindUniqueArgs = {
     where?: LlmConfigWhereInput;
     include?: LlmConfigInclude;
     select?: LlmConfigSelect;
+    omit?: LlmConfigOmit;
 };
 export type LlmConfigCreateArgs = {
     data: LlmConfigCreateInput;
     include?: LlmConfigInclude;
     select?: LlmConfigSelect;
+    omit?: LlmConfigOmit;
 };
 export type LlmConfigUpdateArgs = {
     where: LlmConfigWhereInput;
     data: LlmConfigUpdateInput;
     include?: LlmConfigInclude;
     select?: LlmConfigSelect;
+    omit?: LlmConfigOmit;
 };
 export type LlmConfigUpsertArgs = {
     where: LlmConfigWhereInput;
@@ -101,11 +116,13 @@ export type LlmConfigUpsertArgs = {
     update: LlmConfigUpdateInput;
     include?: LlmConfigInclude;
     select?: LlmConfigSelect;
+    omit?: LlmConfigOmit;
 };
 export type LlmConfigDeleteArgs = {
     where: LlmConfigWhereInput;
     include?: LlmConfigInclude;
     select?: LlmConfigSelect;
+    omit?: LlmConfigOmit;
 };
 export type LlmConfigAggregateArgs = {
     where?: LlmConfigWhereInput;

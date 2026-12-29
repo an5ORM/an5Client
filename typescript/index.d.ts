@@ -27,6 +27,7 @@ export declare namespace An5 {
     type EmbeddingConfig = EmbeddingConfigTypes.EmbeddingConfig;
     type EmbeddingConfigWhereInput = EmbeddingConfigTypes.EmbeddingConfigWhereInput;
     type EmbeddingConfigSelect = EmbeddingConfigTypes.EmbeddingConfigSelect;
+    type EmbeddingConfigOmit = EmbeddingConfigTypes.EmbeddingConfigOmit;
     type EmbeddingConfigInclude = EmbeddingConfigTypes.EmbeddingConfigInclude;
     type EmbeddingConfigCreateInput = EmbeddingConfigTypes.EmbeddingConfigCreateInput;
     type EmbeddingConfigUpdateInput = EmbeddingConfigTypes.EmbeddingConfigUpdateInput;
@@ -45,6 +46,7 @@ export declare namespace An5 {
     type LlmConfig = LlmConfigTypes.LlmConfig;
     type LlmConfigWhereInput = LlmConfigTypes.LlmConfigWhereInput;
     type LlmConfigSelect = LlmConfigTypes.LlmConfigSelect;
+    type LlmConfigOmit = LlmConfigTypes.LlmConfigOmit;
     type LlmConfigInclude = LlmConfigTypes.LlmConfigInclude;
     type LlmConfigCreateInput = LlmConfigTypes.LlmConfigCreateInput;
     type LlmConfigUpdateInput = LlmConfigTypes.LlmConfigUpdateInput;
@@ -63,6 +65,7 @@ export declare namespace An5 {
     type User = UserTypes.User;
     type UserWhereInput = UserTypes.UserWhereInput;
     type UserSelect = UserTypes.UserSelect;
+    type UserOmit = UserTypes.UserOmit;
     type UserInclude = UserTypes.UserInclude;
     type UserCreateInput = UserTypes.UserCreateInput;
     type UserUpdateInput = UserTypes.UserUpdateInput;
@@ -81,6 +84,7 @@ export declare namespace An5 {
     type Order = OrderTypes.Order;
     type OrderWhereInput = OrderTypes.OrderWhereInput;
     type OrderSelect = OrderTypes.OrderSelect;
+    type OrderOmit = OrderTypes.OrderOmit;
     type OrderInclude = OrderTypes.OrderInclude;
     type OrderCreateInput = OrderTypes.OrderCreateInput;
     type OrderUpdateInput = OrderTypes.OrderUpdateInput;

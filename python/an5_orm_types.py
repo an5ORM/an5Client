@@ -131,6 +131,18 @@ class EmbeddingConfigUpdateInput:
     updated_at: Optional[datetime] = None
 
 @dataclass
+class EmbeddingConfigOmit:
+    """Type-safe scalar field exclusion for EmbeddingConfig queries."""
+    id: Optional[bool] = None
+    provider: Optional[bool] = None
+    api_key: Optional[bool] = None
+    model: Optional[bool] = None
+    endpoint: Optional[bool] = None
+    is_active: Optional[bool] = None
+    created_at: Optional[bool] = None
+    updated_at: Optional[bool] = None
+
+@dataclass
 class EmbeddingConfigInclude:
     """Type-safe eager relation loading and relation counts for EmbeddingConfig queries."""
     _an5_include: ClassVar[bool] = True
@@ -145,6 +157,7 @@ class EmbeddingConfigFindManyArgs:
     skip: int = 0
     distinct: Optional[Union[str, List[str]]] = None
     select: Optional[Union[List[str], Dict[str, Any]]] = None
+    omit: Optional[Union['EmbeddingConfigOmit', Dict[str, Any]]] = None
     include: Optional[Union['EmbeddingConfigInclude', Dict[str, Any]]] = None
 
 @dataclass
@@ -154,6 +167,7 @@ class EmbeddingConfigFindFirstArgs:
     order_by: Optional[EmbeddingConfigOrderByInput] = None
     distinct: Optional[Union[str, List[str]]] = None
     select: Optional[Union[List[str], Dict[str, Any]]] = None
+    omit: Optional[Union['EmbeddingConfigOmit', Dict[str, Any]]] = None
     include: Optional[Union['EmbeddingConfigInclude', Dict[str, Any]]] = None
 
 @dataclass
@@ -161,6 +175,7 @@ class EmbeddingConfigFindUniqueArgs:
     """ORM-style args for EmbeddingConfig.find_unique()."""
     where: Optional[EmbeddingConfigWhereInput] = None
     select: Optional[Union[List[str], Dict[str, Any]]] = None
+    omit: Optional[Union['EmbeddingConfigOmit', Dict[str, Any]]] = None
     include: Optional[Union['EmbeddingConfigInclude', Dict[str, Any]]] = None
 
 @dataclass
@@ -250,6 +265,18 @@ class LlmConfigUpdateInput:
     updated_at: Optional[datetime] = None
 
 @dataclass
+class LlmConfigOmit:
+    """Type-safe scalar field exclusion for LlmConfig queries."""
+    id: Optional[bool] = None
+    provider: Optional[bool] = None
+    api_key: Optional[bool] = None
+    model: Optional[bool] = None
+    endpoint: Optional[bool] = None
+    is_active: Optional[bool] = None
+    created_at: Optional[bool] = None
+    updated_at: Optional[bool] = None
+
+@dataclass
 class LlmConfigInclude:
     """Type-safe eager relation loading and relation counts for LlmConfig queries."""
     _an5_include: ClassVar[bool] = True
@@ -264,6 +291,7 @@ class LlmConfigFindManyArgs:
     skip: int = 0
     distinct: Optional[Union[str, List[str]]] = None
     select: Optional[Union[List[str], Dict[str, Any]]] = None
+    omit: Optional[Union['LlmConfigOmit', Dict[str, Any]]] = None
     include: Optional[Union['LlmConfigInclude', Dict[str, Any]]] = None
 
 @dataclass
@@ -273,6 +301,7 @@ class LlmConfigFindFirstArgs:
     order_by: Optional[LlmConfigOrderByInput] = None
     distinct: Optional[Union[str, List[str]]] = None
     select: Optional[Union[List[str], Dict[str, Any]]] = None
+    omit: Optional[Union['LlmConfigOmit', Dict[str, Any]]] = None
     include: Optional[Union['LlmConfigInclude', Dict[str, Any]]] = None
 
 @dataclass
@@ -280,6 +309,7 @@ class LlmConfigFindUniqueArgs:
     """ORM-style args for LlmConfig.find_unique()."""
     where: Optional[LlmConfigWhereInput] = None
     select: Optional[Union[List[str], Dict[str, Any]]] = None
+    omit: Optional[Union['LlmConfigOmit', Dict[str, Any]]] = None
     include: Optional[Union['LlmConfigInclude', Dict[str, Any]]] = None
 
 @dataclass
@@ -353,6 +383,14 @@ class UserUpdateInput:
     created_at: Optional[datetime] = None
 
 @dataclass
+class UserOmit:
+    """Type-safe scalar field exclusion for User queries."""
+    id: Optional[bool] = None
+    email: Optional[bool] = None
+    name: Optional[bool] = None
+    created_at: Optional[bool] = None
+
+@dataclass
 class UserInclude:
     """Type-safe eager relation loading and relation counts for User queries."""
     _an5_include: ClassVar[bool] = True
@@ -367,6 +405,7 @@ class UserFindManyArgs:
     skip: int = 0
     distinct: Optional[Union[str, List[str]]] = None
     select: Optional[Union[List[str], Dict[str, Any]]] = None
+    omit: Optional[Union['UserOmit', Dict[str, Any]]] = None
     include: Optional[Union['UserInclude', Dict[str, Any]]] = None
 
 @dataclass
@@ -376,6 +415,7 @@ class UserFindFirstArgs:
     order_by: Optional[UserOrderByInput] = None
     distinct: Optional[Union[str, List[str]]] = None
     select: Optional[Union[List[str], Dict[str, Any]]] = None
+    omit: Optional[Union['UserOmit', Dict[str, Any]]] = None
     include: Optional[Union['UserInclude', Dict[str, Any]]] = None
 
 @dataclass
@@ -383,6 +423,7 @@ class UserFindUniqueArgs:
     """ORM-style args for User.find_unique()."""
     where: Optional[UserWhereInput] = None
     select: Optional[Union[List[str], Dict[str, Any]]] = None
+    omit: Optional[Union['UserOmit', Dict[str, Any]]] = None
     include: Optional[Union['UserInclude', Dict[str, Any]]] = None
 
 @dataclass
@@ -452,6 +493,14 @@ class OrderUpdateInput:
     created_at: Optional[datetime] = None
 
 @dataclass
+class OrderOmit:
+    """Type-safe scalar field exclusion for Order queries."""
+    id: Optional[bool] = None
+    user_id: Optional[bool] = None
+    total: Optional[bool] = None
+    created_at: Optional[bool] = None
+
+@dataclass
 class OrderInclude:
     """Type-safe eager relation loading and relation counts for Order queries."""
     _an5_include: ClassVar[bool] = True
@@ -466,6 +515,7 @@ class OrderFindManyArgs:
     skip: int = 0
     distinct: Optional[Union[str, List[str]]] = None
     select: Optional[Union[List[str], Dict[str, Any]]] = None
+    omit: Optional[Union['OrderOmit', Dict[str, Any]]] = None
     include: Optional[Union['OrderInclude', Dict[str, Any]]] = None
 
 @dataclass
@@ -475,6 +525,7 @@ class OrderFindFirstArgs:
     order_by: Optional[OrderOrderByInput] = None
     distinct: Optional[Union[str, List[str]]] = None
     select: Optional[Union[List[str], Dict[str, Any]]] = None
+    omit: Optional[Union['OrderOmit', Dict[str, Any]]] = None
     include: Optional[Union['OrderInclude', Dict[str, Any]]] = None
 
 @dataclass
@@ -482,6 +533,7 @@ class OrderFindUniqueArgs:
     """ORM-style args for Order.find_unique()."""
     where: Optional[OrderWhereInput] = None
     select: Optional[Union[List[str], Dict[str, Any]]] = None
+    omit: Optional[Union['OrderOmit', Dict[str, Any]]] = None
     include: Optional[Union['OrderInclude', Dict[str, Any]]] = None
 
 @dataclass

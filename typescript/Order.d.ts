@@ -33,6 +33,12 @@ export type OrderUpdateInput = {
     createdAt?: Date | string;
 };
 export type OrderScalarFieldEnum = 'id' | 'userId' | 'total' | 'createdAt';
+export type OrderOmit = {
+    id?: boolean;
+    userId?: boolean;
+    total?: boolean;
+    createdAt?: boolean;
+};
 export type OrderOrderByInput = {
     id?: An5.SortOrder;
     userId?: An5.SortOrder;
@@ -47,6 +53,7 @@ export type OrderFindManyArgs = {
     distinct?: OrderScalarFieldEnum | OrderScalarFieldEnum[];
     include?: OrderInclude;
     select?: OrderSelect;
+    omit?: OrderOmit;
 };
 export type OrderFindFirstArgs = {
     where?: OrderWhereInput;
@@ -54,22 +61,26 @@ export type OrderFindFirstArgs = {
     distinct?: OrderScalarFieldEnum | OrderScalarFieldEnum[];
     include?: OrderInclude;
     select?: OrderSelect;
+    omit?: OrderOmit;
 };
 export type OrderFindUniqueArgs = {
     where?: OrderWhereInput;
     include?: OrderInclude;
     select?: OrderSelect;
+    omit?: OrderOmit;
 };
 export type OrderCreateArgs = {
     data: OrderCreateInput;
     include?: OrderInclude;
     select?: OrderSelect;
+    omit?: OrderOmit;
 };
 export type OrderUpdateArgs = {
     where: OrderWhereInput;
     data: OrderUpdateInput;
     include?: OrderInclude;
     select?: OrderSelect;
+    omit?: OrderOmit;
 };
 export type OrderUpsertArgs = {
     where: OrderWhereInput;
@@ -77,11 +88,13 @@ export type OrderUpsertArgs = {
     update: OrderUpdateInput;
     include?: OrderInclude;
     select?: OrderSelect;
+    omit?: OrderOmit;
 };
 export type OrderDeleteArgs = {
     where: OrderWhereInput;
     include?: OrderInclude;
     select?: OrderSelect;
+    omit?: OrderOmit;
 };
 export type OrderAggregateArgs = {
     where?: OrderWhereInput;

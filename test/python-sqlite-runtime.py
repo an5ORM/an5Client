@@ -29,6 +29,7 @@ from an5_orm_types import (
     UserFindManyArgs,
     UserFindUniqueArgs,
     UserInclude,
+    UserOmit,
     UserOrderByInput,
     UserUpdateInput,
     UserWhereInput,
@@ -175,6 +176,16 @@ class GeneratedClientRuntime(unittest.TestCase):
                 OrderFindManyArgs(distinct="user_id", order_by=OrderOrderByInput(total="desc"))
             )
             self.assertEqual([o["id"] for o in distinct_orders], ["o2", "o3"])
+
+            omitted_alice = client.user.find_unique(
+                UserFindUniqueArgs(
+                    where=UserWhereInput(id=StringFilter(equals=created_a["id"])),
+                    omit=UserOmit(created_at=True),
+                )
+            )
+            self.assertIsNotNone(omitted_alice)
+            self.assertEqual(omitted_alice["email"], "alice@example.com")
+            self.assertNotIn("createdAt", omitted_alice)
 
             # Typed UserInclude, OrderInclude & UserFindUniqueArgs on generated an5Client schema
             self.assertTrue(UserInclude._an5_include)

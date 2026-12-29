@@ -33,6 +33,12 @@ export type UserUpdateInput = {
     createdAt?: Date | string;
 };
 export type UserScalarFieldEnum = 'id' | 'email' | 'name' | 'createdAt';
+export type UserOmit = {
+    id?: boolean;
+    email?: boolean;
+    name?: boolean;
+    createdAt?: boolean;
+};
 export type UserOrderByInput = {
     id?: An5.SortOrder;
     email?: An5.SortOrder;
@@ -47,6 +53,7 @@ export type UserFindManyArgs = {
     distinct?: UserScalarFieldEnum | UserScalarFieldEnum[];
     include?: UserInclude;
     select?: UserSelect;
+    omit?: UserOmit;
 };
 export type UserFindFirstArgs = {
     where?: UserWhereInput;
@@ -54,22 +61,26 @@ export type UserFindFirstArgs = {
     distinct?: UserScalarFieldEnum | UserScalarFieldEnum[];
     include?: UserInclude;
     select?: UserSelect;
+    omit?: UserOmit;
 };
 export type UserFindUniqueArgs = {
     where?: UserWhereInput;
     include?: UserInclude;
     select?: UserSelect;
+    omit?: UserOmit;
 };
 export type UserCreateArgs = {
     data: UserCreateInput;
     include?: UserInclude;
     select?: UserSelect;
+    omit?: UserOmit;
 };
 export type UserUpdateArgs = {
     where: UserWhereInput;
     data: UserUpdateInput;
     include?: UserInclude;
     select?: UserSelect;
+    omit?: UserOmit;
 };
 export type UserUpsertArgs = {
     where: UserWhereInput;
@@ -77,11 +88,13 @@ export type UserUpsertArgs = {
     update: UserUpdateInput;
     include?: UserInclude;
     select?: UserSelect;
+    omit?: UserOmit;
 };
 export type UserDeleteArgs = {
     where: UserWhereInput;
     include?: UserInclude;
     select?: UserSelect;
+    omit?: UserOmit;
 };
 export type UserAggregateArgs = {
     where?: UserWhereInput;

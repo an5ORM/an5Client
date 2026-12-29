@@ -53,6 +53,16 @@ export type EmbeddingConfigUpdateInput = {
     updatedAt?: Date | string;
 };
 export type EmbeddingConfigScalarFieldEnum = 'id' | 'provider' | 'apiKey' | 'model' | 'endpoint' | 'isActive' | 'createdAt' | 'updatedAt';
+export type EmbeddingConfigOmit = {
+    id?: boolean;
+    provider?: boolean;
+    apiKey?: boolean;
+    model?: boolean;
+    endpoint?: boolean;
+    isActive?: boolean;
+    createdAt?: boolean;
+    updatedAt?: boolean;
+};
 export type EmbeddingConfigOrderByInput = {
     id?: An5.SortOrder;
     provider?: An5.SortOrder;
@@ -71,6 +81,7 @@ export type EmbeddingConfigFindManyArgs = {
     distinct?: EmbeddingConfigScalarFieldEnum | EmbeddingConfigScalarFieldEnum[];
     include?: EmbeddingConfigInclude;
     select?: EmbeddingConfigSelect;
+    omit?: EmbeddingConfigOmit;
 };
 export type EmbeddingConfigFindFirstArgs = {
     where?: EmbeddingConfigWhereInput;
@@ -78,22 +89,26 @@ export type EmbeddingConfigFindFirstArgs = {
     distinct?: EmbeddingConfigScalarFieldEnum | EmbeddingConfigScalarFieldEnum[];
     include?: EmbeddingConfigInclude;
     select?: EmbeddingConfigSelect;
+    omit?: EmbeddingConfigOmit;
 };
 export type EmbeddingConfigFindUniqueArgs = {
     where?: EmbeddingConfigWhereInput;
     include?: EmbeddingConfigInclude;
     select?: EmbeddingConfigSelect;
+    omit?: EmbeddingConfigOmit;
 };
 export type EmbeddingConfigCreateArgs = {
     data: EmbeddingConfigCreateInput;
     include?: EmbeddingConfigInclude;
     select?: EmbeddingConfigSelect;
+    omit?: EmbeddingConfigOmit;
 };
 export type EmbeddingConfigUpdateArgs = {
     where: EmbeddingConfigWhereInput;
     data: EmbeddingConfigUpdateInput;
     include?: EmbeddingConfigInclude;
     select?: EmbeddingConfigSelect;
+    omit?: EmbeddingConfigOmit;
 };
 export type EmbeddingConfigUpsertArgs = {
     where: EmbeddingConfigWhereInput;
@@ -101,11 +116,13 @@ export type EmbeddingConfigUpsertArgs = {
     update: EmbeddingConfigUpdateInput;
     include?: EmbeddingConfigInclude;
     select?: EmbeddingConfigSelect;
+    omit?: EmbeddingConfigOmit;
 };
 export type EmbeddingConfigDeleteArgs = {
     where: EmbeddingConfigWhereInput;
     include?: EmbeddingConfigInclude;
     select?: EmbeddingConfigSelect;
+    omit?: EmbeddingConfigOmit;
 };
 export type EmbeddingConfigAggregateArgs = {
     where?: EmbeddingConfigWhereInput;
