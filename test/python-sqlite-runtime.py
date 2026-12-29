@@ -13,7 +13,7 @@ adapter_source = root.parent / "an5Adapters" / "python"
 if adapter_source.is_dir():
     sys.path.insert(0, str(adapter_source))
 from an5_adapter import set_adapter_metadata
-from an5_client import An5Client
+from an5_client import An5Client, An5NotFoundError
 from an5_metadata import MODEL_FIELDS, MODEL_TO_TABLE, RELATION_MAP
 from an5_orm_types import (
     IntFilter,
@@ -177,7 +177,7 @@ class GeneratedClientRuntime(unittest.TestCase):
             )
             self.assertEqual([o["id"] for o in distinct_orders], ["o2", "o3"])
 
-            omitted_alice = client.user.find_unique(
+            omitted_alice = client.user.find_unique_or_throw(
                 UserFindUniqueArgs(
                     where=UserWhereInput(id=StringFilter(equals=created_a["id"])),
                     omit=UserOmit(created_at=True),
@@ -186,6 +186,9 @@ class GeneratedClientRuntime(unittest.TestCase):
             self.assertIsNotNone(omitted_alice)
             self.assertEqual(omitted_alice["email"], "alice@example.com")
             self.assertNotIn("createdAt", omitted_alice)
+            with self.assertRaises(An5NotFoundError) as nf_ctx:
+                client.user.find_first_or_throw(where=UserWhereInput(id=StringFilter(equals="nonexistent-id")))
+            self.assertEqual(nf_ctx.exception.code, "P2025")
 
             # Typed UserInclude, OrderInclude & UserFindUniqueArgs on generated an5Client schema
             self.assertTrue(UserInclude._an5_include)
