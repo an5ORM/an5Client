@@ -106,8 +106,30 @@ export type LlmConfigCreateArgs = {
     select?: LlmConfigSelect;
     omit?: LlmConfigOmit;
 };
+export type LlmConfigCreateManyArgs = {
+    data: LlmConfigCreateInput[];
+    skipDuplicates?: boolean;
+};
+export type LlmConfigCreateManyAndReturnArgs = {
+    data: LlmConfigCreateInput[];
+    skipDuplicates?: boolean;
+    include?: LlmConfigInclude;
+    select?: LlmConfigSelect;
+    omit?: LlmConfigOmit;
+};
 export type LlmConfigUpdateArgs = {
     where: LlmConfigWhereInput;
+    data: LlmConfigUpdateInput;
+    include?: LlmConfigInclude;
+    select?: LlmConfigSelect;
+    omit?: LlmConfigOmit;
+};
+export type LlmConfigUpdateManyArgs = {
+    where?: LlmConfigWhereInput;
+    data: LlmConfigUpdateInput;
+};
+export type LlmConfigUpdateManyAndReturnArgs = {
+    where?: LlmConfigWhereInput;
     data: LlmConfigUpdateInput;
     include?: LlmConfigInclude;
     select?: LlmConfigSelect;
@@ -250,4 +272,4 @@ export type LlmConfigGroupByArgs = {
         updatedAt?: true;
     };
 };
-export type LlmConfigTableClient = TableClient<LlmConfig, LlmConfigWhereInput, LlmConfigSelect, LlmConfigInclude, LlmConfigCreateInput, LlmConfigUpdateInput, LlmConfigFindManyArgs, LlmConfigFindFirstArgs, LlmConfigFindUniqueArgs, LlmConfigCreateArgs, LlmConfigUpdateArgs, LlmConfigUpsertArgs, LlmConfigDeleteArgs, LlmConfigAggregateArgs, LlmConfigGroupByArgs>;
+export type LlmConfigTableClient = TableClient<LlmConfig, LlmConfigWhereInput, LlmConfigSelect, LlmConfigInclude, LlmConfigCreateInput, LlmConfigUpdateInput, LlmConfigFindManyArgs, LlmConfigFindFirstArgs, LlmConfigFindUniqueArgs, LlmConfigCreateArgs, LlmConfigUpdateArgs, LlmConfigUpsertArgs, LlmConfigDeleteArgs, LlmConfigAggregateArgs, LlmConfigGroupByArgs, LlmConfigCreateManyArgs, LlmConfigCreateManyAndReturnArgs, LlmConfigUpdateManyArgs, LlmConfigUpdateManyAndReturnArgs>;

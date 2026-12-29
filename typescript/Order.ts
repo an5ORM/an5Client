@@ -28,7 +28,11 @@ export type OrderFindManyArgs = { where?: OrderWhereInput; orderBy?: OrderOrderB
 export type OrderFindFirstArgs = { where?: OrderWhereInput; orderBy?: OrderOrderByInput | OrderOrderByInput[]; cursor?: OrderWhereInput; skip?: number; distinct?: OrderScalarFieldEnum | OrderScalarFieldEnum[]; include?: OrderInclude; select?: OrderSelect; omit?: OrderOmit; };
 export type OrderFindUniqueArgs = { where?: OrderWhereInput; include?: OrderInclude; select?: OrderSelect; omit?: OrderOmit; };
 export type OrderCreateArgs = { data: OrderCreateInput; include?: OrderInclude; select?: OrderSelect; omit?: OrderOmit; };
+export type OrderCreateManyArgs = { data: OrderCreateInput[]; skipDuplicates?: boolean; };
+export type OrderCreateManyAndReturnArgs = { data: OrderCreateInput[]; skipDuplicates?: boolean; include?: OrderInclude; select?: OrderSelect; omit?: OrderOmit; };
 export type OrderUpdateArgs = { where: OrderWhereInput; data: OrderUpdateInput; include?: OrderInclude; select?: OrderSelect; omit?: OrderOmit; };
+export type OrderUpdateManyArgs = { where?: OrderWhereInput; data: OrderUpdateInput; };
+export type OrderUpdateManyAndReturnArgs = { where?: OrderWhereInput; data: OrderUpdateInput; include?: OrderInclude; select?: OrderSelect; omit?: OrderOmit; };
 export type OrderUpsertArgs = { where: OrderWhereInput; create: OrderCreateInput; update: OrderUpdateInput; include?: OrderInclude; select?: OrderSelect; omit?: OrderOmit; };
 export type OrderDeleteArgs = { where: OrderWhereInput; include?: OrderInclude; select?: OrderSelect; omit?: OrderOmit; };
 export type OrderAggregateArgs = { where?: OrderWhereInput; _count?: true | { _all?: true; id?: true; userId?: true; total?: true; createdAt?: true }; _sum?: { total?: true }; _avg?: { total?: true }; _min?: { id?: true; userId?: true; total?: true; createdAt?: true }; _max?: { id?: true; userId?: true; total?: true; createdAt?: true }; };
@@ -49,5 +53,9 @@ export type OrderTableClient = TableClient<
   OrderUpsertArgs,
   OrderDeleteArgs,
   OrderAggregateArgs,
-  OrderGroupByArgs
+  OrderGroupByArgs,
+  OrderCreateManyArgs,
+  OrderCreateManyAndReturnArgs,
+  OrderUpdateManyArgs,
+  OrderUpdateManyAndReturnArgs
 >;

@@ -106,8 +106,30 @@ export type EmbeddingConfigCreateArgs = {
     select?: EmbeddingConfigSelect;
     omit?: EmbeddingConfigOmit;
 };
+export type EmbeddingConfigCreateManyArgs = {
+    data: EmbeddingConfigCreateInput[];
+    skipDuplicates?: boolean;
+};
+export type EmbeddingConfigCreateManyAndReturnArgs = {
+    data: EmbeddingConfigCreateInput[];
+    skipDuplicates?: boolean;
+    include?: EmbeddingConfigInclude;
+    select?: EmbeddingConfigSelect;
+    omit?: EmbeddingConfigOmit;
+};
 export type EmbeddingConfigUpdateArgs = {
     where: EmbeddingConfigWhereInput;
+    data: EmbeddingConfigUpdateInput;
+    include?: EmbeddingConfigInclude;
+    select?: EmbeddingConfigSelect;
+    omit?: EmbeddingConfigOmit;
+};
+export type EmbeddingConfigUpdateManyArgs = {
+    where?: EmbeddingConfigWhereInput;
+    data: EmbeddingConfigUpdateInput;
+};
+export type EmbeddingConfigUpdateManyAndReturnArgs = {
+    where?: EmbeddingConfigWhereInput;
     data: EmbeddingConfigUpdateInput;
     include?: EmbeddingConfigInclude;
     select?: EmbeddingConfigSelect;
@@ -250,4 +272,4 @@ export type EmbeddingConfigGroupByArgs = {
         updatedAt?: true;
     };
 };
-export type EmbeddingConfigTableClient = TableClient<EmbeddingConfig, EmbeddingConfigWhereInput, EmbeddingConfigSelect, EmbeddingConfigInclude, EmbeddingConfigCreateInput, EmbeddingConfigUpdateInput, EmbeddingConfigFindManyArgs, EmbeddingConfigFindFirstArgs, EmbeddingConfigFindUniqueArgs, EmbeddingConfigCreateArgs, EmbeddingConfigUpdateArgs, EmbeddingConfigUpsertArgs, EmbeddingConfigDeleteArgs, EmbeddingConfigAggregateArgs, EmbeddingConfigGroupByArgs>;
+export type EmbeddingConfigTableClient = TableClient<EmbeddingConfig, EmbeddingConfigWhereInput, EmbeddingConfigSelect, EmbeddingConfigInclude, EmbeddingConfigCreateInput, EmbeddingConfigUpdateInput, EmbeddingConfigFindManyArgs, EmbeddingConfigFindFirstArgs, EmbeddingConfigFindUniqueArgs, EmbeddingConfigCreateArgs, EmbeddingConfigUpdateArgs, EmbeddingConfigUpsertArgs, EmbeddingConfigDeleteArgs, EmbeddingConfigAggregateArgs, EmbeddingConfigGroupByArgs, EmbeddingConfigCreateManyArgs, EmbeddingConfigCreateManyAndReturnArgs, EmbeddingConfigUpdateManyArgs, EmbeddingConfigUpdateManyAndReturnArgs>;

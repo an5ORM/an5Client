@@ -78,8 +78,30 @@ export type UserCreateArgs = {
     select?: UserSelect;
     omit?: UserOmit;
 };
+export type UserCreateManyArgs = {
+    data: UserCreateInput[];
+    skipDuplicates?: boolean;
+};
+export type UserCreateManyAndReturnArgs = {
+    data: UserCreateInput[];
+    skipDuplicates?: boolean;
+    include?: UserInclude;
+    select?: UserSelect;
+    omit?: UserOmit;
+};
 export type UserUpdateArgs = {
     where: UserWhereInput;
+    data: UserUpdateInput;
+    include?: UserInclude;
+    select?: UserSelect;
+    omit?: UserOmit;
+};
+export type UserUpdateManyArgs = {
+    where?: UserWhereInput;
+    data: UserUpdateInput;
+};
+export type UserUpdateManyAndReturnArgs = {
+    where?: UserWhereInput;
     data: UserUpdateInput;
     include?: UserInclude;
     select?: UserSelect;
@@ -182,4 +204,4 @@ export type UserGroupByArgs = {
         createdAt?: true;
     };
 };
-export type UserTableClient = TableClient<User, UserWhereInput, UserSelect, UserInclude, UserCreateInput, UserUpdateInput, UserFindManyArgs, UserFindFirstArgs, UserFindUniqueArgs, UserCreateArgs, UserUpdateArgs, UserUpsertArgs, UserDeleteArgs, UserAggregateArgs, UserGroupByArgs>;
+export type UserTableClient = TableClient<User, UserWhereInput, UserSelect, UserInclude, UserCreateInput, UserUpdateInput, UserFindManyArgs, UserFindFirstArgs, UserFindUniqueArgs, UserCreateArgs, UserUpdateArgs, UserUpsertArgs, UserDeleteArgs, UserAggregateArgs, UserGroupByArgs, UserCreateManyArgs, UserCreateManyAndReturnArgs, UserUpdateManyArgs, UserUpdateManyAndReturnArgs>;

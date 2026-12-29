@@ -182,6 +182,24 @@ class EmbeddingConfigFindUniqueArgs:
     include: Optional[Union['EmbeddingConfigInclude', Dict[str, Any]]] = None
 
 @dataclass
+class EmbeddingConfigCreateManyAndReturnArgs:
+    """ORM-style args for EmbeddingConfig.create_many_and_return()."""
+    data: List[Union[EmbeddingConfigCreateInput, Dict[str, Any]]] = field(default_factory=list)
+    skip_duplicates: bool = False
+    select: Optional[Union[List[str], Dict[str, Any]]] = None
+    omit: Optional[Union['EmbeddingConfigOmit', Dict[str, Any]]] = None
+    include: Optional[Union['EmbeddingConfigInclude', Dict[str, Any]]] = None
+
+@dataclass
+class EmbeddingConfigUpdateManyAndReturnArgs:
+    """ORM-style args for EmbeddingConfig.update_many_and_return()."""
+    where: Optional[EmbeddingConfigWhereInput] = None
+    data: Optional[Union[EmbeddingConfigUpdateInput, Dict[str, Any]]] = None
+    select: Optional[Union[List[str], Dict[str, Any]]] = None
+    omit: Optional[Union['EmbeddingConfigOmit', Dict[str, Any]]] = None
+    include: Optional[Union['EmbeddingConfigInclude', Dict[str, Any]]] = None
+
+@dataclass
 class EmbeddingConfigAggregateHavingInput:
     """Type-safe HAVING filter for EmbeddingConfig.group_by() queries."""
     AND: Optional[Union['EmbeddingConfigAggregateHavingInput', List['EmbeddingConfigAggregateHavingInput']]] = None
@@ -319,6 +337,24 @@ class LlmConfigFindUniqueArgs:
     include: Optional[Union['LlmConfigInclude', Dict[str, Any]]] = None
 
 @dataclass
+class LlmConfigCreateManyAndReturnArgs:
+    """ORM-style args for LlmConfig.create_many_and_return()."""
+    data: List[Union[LlmConfigCreateInput, Dict[str, Any]]] = field(default_factory=list)
+    skip_duplicates: bool = False
+    select: Optional[Union[List[str], Dict[str, Any]]] = None
+    omit: Optional[Union['LlmConfigOmit', Dict[str, Any]]] = None
+    include: Optional[Union['LlmConfigInclude', Dict[str, Any]]] = None
+
+@dataclass
+class LlmConfigUpdateManyAndReturnArgs:
+    """ORM-style args for LlmConfig.update_many_and_return()."""
+    where: Optional[LlmConfigWhereInput] = None
+    data: Optional[Union[LlmConfigUpdateInput, Dict[str, Any]]] = None
+    select: Optional[Union[List[str], Dict[str, Any]]] = None
+    omit: Optional[Union['LlmConfigOmit', Dict[str, Any]]] = None
+    include: Optional[Union['LlmConfigInclude', Dict[str, Any]]] = None
+
+@dataclass
 class LlmConfigAggregateHavingInput:
     """Type-safe HAVING filter for LlmConfig.group_by() queries."""
     AND: Optional[Union['LlmConfigAggregateHavingInput', List['LlmConfigAggregateHavingInput']]] = None
@@ -436,6 +472,24 @@ class UserFindUniqueArgs:
     include: Optional[Union['UserInclude', Dict[str, Any]]] = None
 
 @dataclass
+class UserCreateManyAndReturnArgs:
+    """ORM-style args for User.create_many_and_return()."""
+    data: List[Union[UserCreateInput, Dict[str, Any]]] = field(default_factory=list)
+    skip_duplicates: bool = False
+    select: Optional[Union[List[str], Dict[str, Any]]] = None
+    omit: Optional[Union['UserOmit', Dict[str, Any]]] = None
+    include: Optional[Union['UserInclude', Dict[str, Any]]] = None
+
+@dataclass
+class UserUpdateManyAndReturnArgs:
+    """ORM-style args for User.update_many_and_return()."""
+    where: Optional[UserWhereInput] = None
+    data: Optional[Union[UserUpdateInput, Dict[str, Any]]] = None
+    select: Optional[Union[List[str], Dict[str, Any]]] = None
+    omit: Optional[Union['UserOmit', Dict[str, Any]]] = None
+    include: Optional[Union['UserInclude', Dict[str, Any]]] = None
+
+@dataclass
 class UserAggregateHavingInput:
     """Type-safe HAVING filter for User.group_by() queries."""
     AND: Optional[Union['UserAggregateHavingInput', List['UserAggregateHavingInput']]] = None
@@ -544,6 +598,24 @@ class OrderFindFirstArgs:
 class OrderFindUniqueArgs:
     """ORM-style args for Order.find_unique()."""
     where: Optional[OrderWhereInput] = None
+    select: Optional[Union[List[str], Dict[str, Any]]] = None
+    omit: Optional[Union['OrderOmit', Dict[str, Any]]] = None
+    include: Optional[Union['OrderInclude', Dict[str, Any]]] = None
+
+@dataclass
+class OrderCreateManyAndReturnArgs:
+    """ORM-style args for Order.create_many_and_return()."""
+    data: List[Union[OrderCreateInput, Dict[str, Any]]] = field(default_factory=list)
+    skip_duplicates: bool = False
+    select: Optional[Union[List[str], Dict[str, Any]]] = None
+    omit: Optional[Union['OrderOmit', Dict[str, Any]]] = None
+    include: Optional[Union['OrderInclude', Dict[str, Any]]] = None
+
+@dataclass
+class OrderUpdateManyAndReturnArgs:
+    """ORM-style args for Order.update_many_and_return()."""
+    where: Optional[OrderWhereInput] = None
+    data: Optional[Union[OrderUpdateInput, Dict[str, Any]]] = None
     select: Optional[Union[List[str], Dict[str, Any]]] = None
     omit: Optional[Union['OrderOmit', Dict[str, Any]]] = None
     include: Optional[Union['OrderInclude', Dict[str, Any]]] = None

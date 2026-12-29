@@ -36,7 +36,11 @@ export type EmbeddingConfigFindManyArgs = { where?: EmbeddingConfigWhereInput; o
 export type EmbeddingConfigFindFirstArgs = { where?: EmbeddingConfigWhereInput; orderBy?: EmbeddingConfigOrderByInput | EmbeddingConfigOrderByInput[]; cursor?: EmbeddingConfigWhereInput; skip?: number; distinct?: EmbeddingConfigScalarFieldEnum | EmbeddingConfigScalarFieldEnum[]; include?: EmbeddingConfigInclude; select?: EmbeddingConfigSelect; omit?: EmbeddingConfigOmit; };
 export type EmbeddingConfigFindUniqueArgs = { where?: EmbeddingConfigWhereInput; include?: EmbeddingConfigInclude; select?: EmbeddingConfigSelect; omit?: EmbeddingConfigOmit; };
 export type EmbeddingConfigCreateArgs = { data: EmbeddingConfigCreateInput; include?: EmbeddingConfigInclude; select?: EmbeddingConfigSelect; omit?: EmbeddingConfigOmit; };
+export type EmbeddingConfigCreateManyArgs = { data: EmbeddingConfigCreateInput[]; skipDuplicates?: boolean; };
+export type EmbeddingConfigCreateManyAndReturnArgs = { data: EmbeddingConfigCreateInput[]; skipDuplicates?: boolean; include?: EmbeddingConfigInclude; select?: EmbeddingConfigSelect; omit?: EmbeddingConfigOmit; };
 export type EmbeddingConfigUpdateArgs = { where: EmbeddingConfigWhereInput; data: EmbeddingConfigUpdateInput; include?: EmbeddingConfigInclude; select?: EmbeddingConfigSelect; omit?: EmbeddingConfigOmit; };
+export type EmbeddingConfigUpdateManyArgs = { where?: EmbeddingConfigWhereInput; data: EmbeddingConfigUpdateInput; };
+export type EmbeddingConfigUpdateManyAndReturnArgs = { where?: EmbeddingConfigWhereInput; data: EmbeddingConfigUpdateInput; include?: EmbeddingConfigInclude; select?: EmbeddingConfigSelect; omit?: EmbeddingConfigOmit; };
 export type EmbeddingConfigUpsertArgs = { where: EmbeddingConfigWhereInput; create: EmbeddingConfigCreateInput; update: EmbeddingConfigUpdateInput; include?: EmbeddingConfigInclude; select?: EmbeddingConfigSelect; omit?: EmbeddingConfigOmit; };
 export type EmbeddingConfigDeleteArgs = { where: EmbeddingConfigWhereInput; include?: EmbeddingConfigInclude; select?: EmbeddingConfigSelect; omit?: EmbeddingConfigOmit; };
 export type EmbeddingConfigAggregateArgs = { where?: EmbeddingConfigWhereInput; _count?: true | { _all?: true; id?: true; provider?: true; apiKey?: true; model?: true; endpoint?: true; isActive?: true; createdAt?: true; updatedAt?: true }; _sum?: {  }; _avg?: {  }; _min?: { id?: true; provider?: true; apiKey?: true; model?: true; endpoint?: true; isActive?: true; createdAt?: true; updatedAt?: true }; _max?: { id?: true; provider?: true; apiKey?: true; model?: true; endpoint?: true; isActive?: true; createdAt?: true; updatedAt?: true }; };
@@ -57,5 +61,9 @@ export type EmbeddingConfigTableClient = TableClient<
   EmbeddingConfigUpsertArgs,
   EmbeddingConfigDeleteArgs,
   EmbeddingConfigAggregateArgs,
-  EmbeddingConfigGroupByArgs
+  EmbeddingConfigGroupByArgs,
+  EmbeddingConfigCreateManyArgs,
+  EmbeddingConfigCreateManyAndReturnArgs,
+  EmbeddingConfigUpdateManyArgs,
+  EmbeddingConfigUpdateManyAndReturnArgs
 >;

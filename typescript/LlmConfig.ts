@@ -36,7 +36,11 @@ export type LlmConfigFindManyArgs = { where?: LlmConfigWhereInput; orderBy?: Llm
 export type LlmConfigFindFirstArgs = { where?: LlmConfigWhereInput; orderBy?: LlmConfigOrderByInput | LlmConfigOrderByInput[]; cursor?: LlmConfigWhereInput; skip?: number; distinct?: LlmConfigScalarFieldEnum | LlmConfigScalarFieldEnum[]; include?: LlmConfigInclude; select?: LlmConfigSelect; omit?: LlmConfigOmit; };
 export type LlmConfigFindUniqueArgs = { where?: LlmConfigWhereInput; include?: LlmConfigInclude; select?: LlmConfigSelect; omit?: LlmConfigOmit; };
 export type LlmConfigCreateArgs = { data: LlmConfigCreateInput; include?: LlmConfigInclude; select?: LlmConfigSelect; omit?: LlmConfigOmit; };
+export type LlmConfigCreateManyArgs = { data: LlmConfigCreateInput[]; skipDuplicates?: boolean; };
+export type LlmConfigCreateManyAndReturnArgs = { data: LlmConfigCreateInput[]; skipDuplicates?: boolean; include?: LlmConfigInclude; select?: LlmConfigSelect; omit?: LlmConfigOmit; };
 export type LlmConfigUpdateArgs = { where: LlmConfigWhereInput; data: LlmConfigUpdateInput; include?: LlmConfigInclude; select?: LlmConfigSelect; omit?: LlmConfigOmit; };
+export type LlmConfigUpdateManyArgs = { where?: LlmConfigWhereInput; data: LlmConfigUpdateInput; };
+export type LlmConfigUpdateManyAndReturnArgs = { where?: LlmConfigWhereInput; data: LlmConfigUpdateInput; include?: LlmConfigInclude; select?: LlmConfigSelect; omit?: LlmConfigOmit; };
 export type LlmConfigUpsertArgs = { where: LlmConfigWhereInput; create: LlmConfigCreateInput; update: LlmConfigUpdateInput; include?: LlmConfigInclude; select?: LlmConfigSelect; omit?: LlmConfigOmit; };
 export type LlmConfigDeleteArgs = { where: LlmConfigWhereInput; include?: LlmConfigInclude; select?: LlmConfigSelect; omit?: LlmConfigOmit; };
 export type LlmConfigAggregateArgs = { where?: LlmConfigWhereInput; _count?: true | { _all?: true; id?: true; provider?: true; apiKey?: true; model?: true; endpoint?: true; isActive?: true; createdAt?: true; updatedAt?: true }; _sum?: {  }; _avg?: {  }; _min?: { id?: true; provider?: true; apiKey?: true; model?: true; endpoint?: true; isActive?: true; createdAt?: true; updatedAt?: true }; _max?: { id?: true; provider?: true; apiKey?: true; model?: true; endpoint?: true; isActive?: true; createdAt?: true; updatedAt?: true }; };
@@ -57,5 +61,9 @@ export type LlmConfigTableClient = TableClient<
   LlmConfigUpsertArgs,
   LlmConfigDeleteArgs,
   LlmConfigAggregateArgs,
-  LlmConfigGroupByArgs
+  LlmConfigGroupByArgs,
+  LlmConfigCreateManyArgs,
+  LlmConfigCreateManyAndReturnArgs,
+  LlmConfigUpdateManyArgs,
+  LlmConfigUpdateManyAndReturnArgs
 >;

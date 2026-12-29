@@ -19,10 +19,12 @@ from an5_orm_types import (
     IntFilter,
     NumberFilter,
     OrderAggregateHavingInput,
+    OrderCreateManyAndReturnArgs,
     OrderFindManyArgs,
     OrderGroupByArgs,
     OrderInclude,
     OrderOrderByInput,
+    OrderUpdateManyAndReturnArgs,
     StringFilter,
     UserCreateInput,
     UserFindFirstArgs,
@@ -208,6 +210,36 @@ class GeneratedClientRuntime(unittest.TestCase):
                 )
             )
             self.assertEqual([o["id"] for o in cursor_back], ["o1", "o2"])
+
+            batch_created = client.order.create_many_and_return(
+                OrderCreateManyAndReturnArgs(
+                    data=[
+                        {"id": "o1", "userId": created_a["id"], "total": 999},
+                        {"id": "o4", "userId": created_b["id"], "total": 120, "createdAt": "2026-01-04T00:00:00Z"},
+                        {"id": "o5", "userId": created_b["id"], "total": 140, "createdAt": "2026-01-05T00:00:00Z"},
+                    ],
+                    skip_duplicates=True,
+                    omit={"created_at": True},
+                )
+            )
+            self.assertEqual([o["id"] for o in batch_created], ["o4", "o5"])
+            self.assertNotIn("createdAt", batch_created[0])
+
+            batch_updated = client.order.update_many_and_return(
+                OrderUpdateManyAndReturnArgs(
+                    where={"user_id": created_b["id"]},
+                    data={"total": 200},
+                    select=["id", "total"],
+                )
+            )
+            self.assertEqual(
+                sorted(batch_updated, key=lambda o: o["id"]),
+                [
+                    {"id": "o3", "total": 200},
+                    {"id": "o4", "total": 200},
+                    {"id": "o5", "total": 200},
+                ],
+            )
 
             # Typed UserInclude, OrderInclude & UserFindUniqueArgs on generated an5Client schema
             self.assertTrue(UserInclude._an5_include)

@@ -78,8 +78,30 @@ export type OrderCreateArgs = {
     select?: OrderSelect;
     omit?: OrderOmit;
 };
+export type OrderCreateManyArgs = {
+    data: OrderCreateInput[];
+    skipDuplicates?: boolean;
+};
+export type OrderCreateManyAndReturnArgs = {
+    data: OrderCreateInput[];
+    skipDuplicates?: boolean;
+    include?: OrderInclude;
+    select?: OrderSelect;
+    omit?: OrderOmit;
+};
 export type OrderUpdateArgs = {
     where: OrderWhereInput;
+    data: OrderUpdateInput;
+    include?: OrderInclude;
+    select?: OrderSelect;
+    omit?: OrderOmit;
+};
+export type OrderUpdateManyArgs = {
+    where?: OrderWhereInput;
+    data: OrderUpdateInput;
+};
+export type OrderUpdateManyAndReturnArgs = {
+    where?: OrderWhereInput;
     data: OrderUpdateInput;
     include?: OrderInclude;
     select?: OrderSelect;
@@ -194,4 +216,4 @@ export type OrderGroupByArgs = {
         createdAt?: true;
     };
 };
-export type OrderTableClient = TableClient<Order, OrderWhereInput, OrderSelect, OrderInclude, OrderCreateInput, OrderUpdateInput, OrderFindManyArgs, OrderFindFirstArgs, OrderFindUniqueArgs, OrderCreateArgs, OrderUpdateArgs, OrderUpsertArgs, OrderDeleteArgs, OrderAggregateArgs, OrderGroupByArgs>;
+export type OrderTableClient = TableClient<Order, OrderWhereInput, OrderSelect, OrderInclude, OrderCreateInput, OrderUpdateInput, OrderFindManyArgs, OrderFindFirstArgs, OrderFindUniqueArgs, OrderCreateArgs, OrderUpdateArgs, OrderUpsertArgs, OrderDeleteArgs, OrderAggregateArgs, OrderGroupByArgs, OrderCreateManyArgs, OrderCreateManyAndReturnArgs, OrderUpdateManyArgs, OrderUpdateManyAndReturnArgs>;

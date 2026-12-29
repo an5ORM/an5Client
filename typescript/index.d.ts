@@ -36,7 +36,11 @@ export declare namespace An5 {
     type EmbeddingConfigFindFirstArgs = EmbeddingConfigTypes.EmbeddingConfigFindFirstArgs;
     type EmbeddingConfigFindUniqueArgs = EmbeddingConfigTypes.EmbeddingConfigFindUniqueArgs;
     type EmbeddingConfigCreateArgs = EmbeddingConfigTypes.EmbeddingConfigCreateArgs;
+    type EmbeddingConfigCreateManyArgs = EmbeddingConfigTypes.EmbeddingConfigCreateManyArgs;
+    type EmbeddingConfigCreateManyAndReturnArgs = EmbeddingConfigTypes.EmbeddingConfigCreateManyAndReturnArgs;
     type EmbeddingConfigUpdateArgs = EmbeddingConfigTypes.EmbeddingConfigUpdateArgs;
+    type EmbeddingConfigUpdateManyArgs = EmbeddingConfigTypes.EmbeddingConfigUpdateManyArgs;
+    type EmbeddingConfigUpdateManyAndReturnArgs = EmbeddingConfigTypes.EmbeddingConfigUpdateManyAndReturnArgs;
     type EmbeddingConfigUpsertArgs = EmbeddingConfigTypes.EmbeddingConfigUpsertArgs;
     type EmbeddingConfigDeleteArgs = EmbeddingConfigTypes.EmbeddingConfigDeleteArgs;
     type EmbeddingConfigTableClient = EmbeddingConfigTypes.EmbeddingConfigTableClient;
@@ -55,7 +59,11 @@ export declare namespace An5 {
     type LlmConfigFindFirstArgs = LlmConfigTypes.LlmConfigFindFirstArgs;
     type LlmConfigFindUniqueArgs = LlmConfigTypes.LlmConfigFindUniqueArgs;
     type LlmConfigCreateArgs = LlmConfigTypes.LlmConfigCreateArgs;
+    type LlmConfigCreateManyArgs = LlmConfigTypes.LlmConfigCreateManyArgs;
+    type LlmConfigCreateManyAndReturnArgs = LlmConfigTypes.LlmConfigCreateManyAndReturnArgs;
     type LlmConfigUpdateArgs = LlmConfigTypes.LlmConfigUpdateArgs;
+    type LlmConfigUpdateManyArgs = LlmConfigTypes.LlmConfigUpdateManyArgs;
+    type LlmConfigUpdateManyAndReturnArgs = LlmConfigTypes.LlmConfigUpdateManyAndReturnArgs;
     type LlmConfigUpsertArgs = LlmConfigTypes.LlmConfigUpsertArgs;
     type LlmConfigDeleteArgs = LlmConfigTypes.LlmConfigDeleteArgs;
     type LlmConfigTableClient = LlmConfigTypes.LlmConfigTableClient;
@@ -74,7 +82,11 @@ export declare namespace An5 {
     type UserFindFirstArgs = UserTypes.UserFindFirstArgs;
     type UserFindUniqueArgs = UserTypes.UserFindUniqueArgs;
     type UserCreateArgs = UserTypes.UserCreateArgs;
+    type UserCreateManyArgs = UserTypes.UserCreateManyArgs;
+    type UserCreateManyAndReturnArgs = UserTypes.UserCreateManyAndReturnArgs;
     type UserUpdateArgs = UserTypes.UserUpdateArgs;
+    type UserUpdateManyArgs = UserTypes.UserUpdateManyArgs;
+    type UserUpdateManyAndReturnArgs = UserTypes.UserUpdateManyAndReturnArgs;
     type UserUpsertArgs = UserTypes.UserUpsertArgs;
     type UserDeleteArgs = UserTypes.UserDeleteArgs;
     type UserTableClient = UserTypes.UserTableClient;
@@ -93,7 +105,11 @@ export declare namespace An5 {
     type OrderFindFirstArgs = OrderTypes.OrderFindFirstArgs;
     type OrderFindUniqueArgs = OrderTypes.OrderFindUniqueArgs;
     type OrderCreateArgs = OrderTypes.OrderCreateArgs;
+    type OrderCreateManyArgs = OrderTypes.OrderCreateManyArgs;
+    type OrderCreateManyAndReturnArgs = OrderTypes.OrderCreateManyAndReturnArgs;
     type OrderUpdateArgs = OrderTypes.OrderUpdateArgs;
+    type OrderUpdateManyArgs = OrderTypes.OrderUpdateManyArgs;
+    type OrderUpdateManyAndReturnArgs = OrderTypes.OrderUpdateManyAndReturnArgs;
     type OrderUpsertArgs = OrderTypes.OrderUpsertArgs;
     type OrderDeleteArgs = OrderTypes.OrderDeleteArgs;
     type OrderTableClient = OrderTypes.OrderTableClient;

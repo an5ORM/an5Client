@@ -104,7 +104,25 @@ export declare namespace An5 {
         not?: Date | string | DateTimeNullableFilter | null;
     };
 }
-export interface TableClient<T, WhereInput = any, _Select = any, Include = any, CreateInput = any, UpdateInput = any, FindManyArgs = any, FindFirstArgs = any, FindUniqueArgs = any, CreateArgs = any, UpdateArgs = any, UpsertArgs = any, DeleteArgs = any, AggregateArgs = any, GroupByArgs = any> {
+export interface TableClient<T, WhereInput = any, _Select = any, Include = any, CreateInput = any, UpdateInput = any, FindManyArgs = any, FindFirstArgs = any, FindUniqueArgs = any, CreateArgs = any, UpdateArgs = any, UpsertArgs = any, DeleteArgs = any, AggregateArgs = any, GroupByArgs = any, CreateManyArgs = {
+    data: CreateInput[];
+    skipDuplicates?: boolean;
+}, CreateManyAndReturnArgs = {
+    data: CreateInput[];
+    skipDuplicates?: boolean;
+    include?: Include;
+    select?: _Select;
+    omit?: any;
+}, UpdateManyArgs = {
+    where?: WhereInput;
+    data: UpdateInput;
+}, UpdateManyAndReturnArgs = {
+    where?: WhereInput;
+    data: UpdateInput;
+    include?: Include;
+    select?: _Select;
+    omit?: any;
+}> {
     findMany(args?: FindManyArgs): Promise<T[]>;
     vectorSearch(args: {
         vector?: number[];
@@ -150,19 +168,15 @@ export interface TableClient<T, WhereInput = any, _Select = any, Include = any, 
         where?: WhereInput;
     }): Promise<number>;
     create(args: CreateArgs): Promise<T>;
-    createMany(args: {
-        data: CreateInput[];
-        skipDuplicates?: boolean;
-    }): Promise<{
+    createMany(args: CreateManyArgs): Promise<{
         count: number;
     }>;
+    createManyAndReturn(args: CreateManyAndReturnArgs): Promise<T[]>;
     update(args: UpdateArgs): Promise<T>;
-    updateMany(args: {
-        where?: WhereInput;
-        data: UpdateInput;
-    }): Promise<{
+    updateMany(args: UpdateManyArgs): Promise<{
         count: number;
     }>;
+    updateManyAndReturn(args: UpdateManyAndReturnArgs): Promise<T[]>;
     delete(args: DeleteArgs): Promise<T>;
     deleteMany(args?: {
         where?: WhereInput;

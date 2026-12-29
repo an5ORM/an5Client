@@ -38,7 +38,11 @@ export namespace An5 {
   export type EmbeddingConfigFindFirstArgs = EmbeddingConfigTypes.EmbeddingConfigFindFirstArgs;
   export type EmbeddingConfigFindUniqueArgs = EmbeddingConfigTypes.EmbeddingConfigFindUniqueArgs;
   export type EmbeddingConfigCreateArgs = EmbeddingConfigTypes.EmbeddingConfigCreateArgs;
+  export type EmbeddingConfigCreateManyArgs = EmbeddingConfigTypes.EmbeddingConfigCreateManyArgs;
+  export type EmbeddingConfigCreateManyAndReturnArgs = EmbeddingConfigTypes.EmbeddingConfigCreateManyAndReturnArgs;
   export type EmbeddingConfigUpdateArgs = EmbeddingConfigTypes.EmbeddingConfigUpdateArgs;
+  export type EmbeddingConfigUpdateManyArgs = EmbeddingConfigTypes.EmbeddingConfigUpdateManyArgs;
+  export type EmbeddingConfigUpdateManyAndReturnArgs = EmbeddingConfigTypes.EmbeddingConfigUpdateManyAndReturnArgs;
   export type EmbeddingConfigUpsertArgs = EmbeddingConfigTypes.EmbeddingConfigUpsertArgs;
   export type EmbeddingConfigDeleteArgs = EmbeddingConfigTypes.EmbeddingConfigDeleteArgs;
   export type EmbeddingConfigTableClient = EmbeddingConfigTypes.EmbeddingConfigTableClient;
@@ -57,7 +61,11 @@ export namespace An5 {
   export type LlmConfigFindFirstArgs = LlmConfigTypes.LlmConfigFindFirstArgs;
   export type LlmConfigFindUniqueArgs = LlmConfigTypes.LlmConfigFindUniqueArgs;
   export type LlmConfigCreateArgs = LlmConfigTypes.LlmConfigCreateArgs;
+  export type LlmConfigCreateManyArgs = LlmConfigTypes.LlmConfigCreateManyArgs;
+  export type LlmConfigCreateManyAndReturnArgs = LlmConfigTypes.LlmConfigCreateManyAndReturnArgs;
   export type LlmConfigUpdateArgs = LlmConfigTypes.LlmConfigUpdateArgs;
+  export type LlmConfigUpdateManyArgs = LlmConfigTypes.LlmConfigUpdateManyArgs;
+  export type LlmConfigUpdateManyAndReturnArgs = LlmConfigTypes.LlmConfigUpdateManyAndReturnArgs;
   export type LlmConfigUpsertArgs = LlmConfigTypes.LlmConfigUpsertArgs;
   export type LlmConfigDeleteArgs = LlmConfigTypes.LlmConfigDeleteArgs;
   export type LlmConfigTableClient = LlmConfigTypes.LlmConfigTableClient;
@@ -76,7 +84,11 @@ export namespace An5 {
   export type UserFindFirstArgs = UserTypes.UserFindFirstArgs;
   export type UserFindUniqueArgs = UserTypes.UserFindUniqueArgs;
   export type UserCreateArgs = UserTypes.UserCreateArgs;
+  export type UserCreateManyArgs = UserTypes.UserCreateManyArgs;
+  export type UserCreateManyAndReturnArgs = UserTypes.UserCreateManyAndReturnArgs;
   export type UserUpdateArgs = UserTypes.UserUpdateArgs;
+  export type UserUpdateManyArgs = UserTypes.UserUpdateManyArgs;
+  export type UserUpdateManyAndReturnArgs = UserTypes.UserUpdateManyAndReturnArgs;
   export type UserUpsertArgs = UserTypes.UserUpsertArgs;
   export type UserDeleteArgs = UserTypes.UserDeleteArgs;
   export type UserTableClient = UserTypes.UserTableClient;
@@ -95,7 +107,11 @@ export namespace An5 {
   export type OrderFindFirstArgs = OrderTypes.OrderFindFirstArgs;
   export type OrderFindUniqueArgs = OrderTypes.OrderFindUniqueArgs;
   export type OrderCreateArgs = OrderTypes.OrderCreateArgs;
+  export type OrderCreateManyArgs = OrderTypes.OrderCreateManyArgs;
+  export type OrderCreateManyAndReturnArgs = OrderTypes.OrderCreateManyAndReturnArgs;
   export type OrderUpdateArgs = OrderTypes.OrderUpdateArgs;
+  export type OrderUpdateManyArgs = OrderTypes.OrderUpdateManyArgs;
+  export type OrderUpdateManyAndReturnArgs = OrderTypes.OrderUpdateManyAndReturnArgs;
   export type OrderUpsertArgs = OrderTypes.OrderUpsertArgs;
   export type OrderDeleteArgs = OrderTypes.OrderDeleteArgs;
   export type OrderTableClient = OrderTypes.OrderTableClient;

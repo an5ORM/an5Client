@@ -28,7 +28,11 @@ export type UserFindManyArgs = { where?: UserWhereInput; orderBy?: UserOrderByIn
 export type UserFindFirstArgs = { where?: UserWhereInput; orderBy?: UserOrderByInput | UserOrderByInput[]; cursor?: UserWhereInput; skip?: number; distinct?: UserScalarFieldEnum | UserScalarFieldEnum[]; include?: UserInclude; select?: UserSelect; omit?: UserOmit; };
 export type UserFindUniqueArgs = { where?: UserWhereInput; include?: UserInclude; select?: UserSelect; omit?: UserOmit; };
 export type UserCreateArgs = { data: UserCreateInput; include?: UserInclude; select?: UserSelect; omit?: UserOmit; };
+export type UserCreateManyArgs = { data: UserCreateInput[]; skipDuplicates?: boolean; };
+export type UserCreateManyAndReturnArgs = { data: UserCreateInput[]; skipDuplicates?: boolean; include?: UserInclude; select?: UserSelect; omit?: UserOmit; };
 export type UserUpdateArgs = { where: UserWhereInput; data: UserUpdateInput; include?: UserInclude; select?: UserSelect; omit?: UserOmit; };
+export type UserUpdateManyArgs = { where?: UserWhereInput; data: UserUpdateInput; };
+export type UserUpdateManyAndReturnArgs = { where?: UserWhereInput; data: UserUpdateInput; include?: UserInclude; select?: UserSelect; omit?: UserOmit; };
 export type UserUpsertArgs = { where: UserWhereInput; create: UserCreateInput; update: UserUpdateInput; include?: UserInclude; select?: UserSelect; omit?: UserOmit; };
 export type UserDeleteArgs = { where: UserWhereInput; include?: UserInclude; select?: UserSelect; omit?: UserOmit; };
 export type UserAggregateArgs = { where?: UserWhereInput; _count?: true | { _all?: true; id?: true; email?: true; name?: true; createdAt?: true }; _sum?: {  }; _avg?: {  }; _min?: { id?: true; email?: true; name?: true; createdAt?: true }; _max?: { id?: true; email?: true; name?: true; createdAt?: true }; };
@@ -49,5 +53,9 @@ export type UserTableClient = TableClient<
   UserUpsertArgs,
   UserDeleteArgs,
   UserAggregateArgs,
-  UserGroupByArgs
+  UserGroupByArgs,
+  UserCreateManyArgs,
+  UserCreateManyAndReturnArgs,
+  UserUpdateManyArgs,
+  UserUpdateManyAndReturnArgs
 >;
