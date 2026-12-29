@@ -77,6 +77,21 @@ class GeneratedClientRuntime(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             vec_only.query_raw("SELECT 1")
 
+        with An5Client(
+            "sqlite::memory:",
+            vector_strategy="memory",
+            pool_min=2,
+            pool_max=5,
+            connection_timeout=15,
+        ) as pooled_client:
+            self.assertEqual(pooled_client.adapter.vector_strategy, "memory")
+            self.assertEqual(pooled_client.adapter._pool_min, 2)
+            self.assertEqual(pooled_client.adapter._pool_max, 5)
+            self.assertEqual(pooled_client.adapter._connection_timeout, 15)
+
+        with self.assertRaises(ValueError):
+            An5Client("sqlite::memory:", pool_min=-1)
+
     def test_typed_dataclasses_snake_case_keys_and_strict_validation(self):
         with tempfile.TemporaryDirectory(prefix="an5-client-python-") as directory:
             client = An5Client("sqlite:" + str(Path(directory) / "typed.sqlite"))

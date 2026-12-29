@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- **Regenerated Python `An5Client` with pool and vector options (`python/an5_client.py`, `test/python-sqlite-runtime.py`)**: Regenerated `python/an5_client.py` from `@an5/orm` so `An5Client.__init__()` accepts and forwards `sqlite_vec`, `vector_strategy`, `pool_min`, `pool_max`, and `connection_timeout` to `create_an5_adapter()`, and added runtime validation in `test/python-sqlite-runtime.py`.
 - **Regenerated Python `An5Client` with context-manager lifecycle and `view()` parity (`python/an5_client.py`, `test/python-sqlite-runtime.py`)**: Regenerated `python/an5_client.py` from `@an5/orm` to import `ViewClient` unconditionally and expose `view(name)`, `close()`, `__enter__()`, and `__exit__()`, and added SQLite `:memory:` `with An5Client(...)` and `client.view(...)` runtime tests in `test/python-sqlite-runtime.py`.
 - **End-to-end schema IR contract regression tests (`test/contract.test.js`, `package.json`, `test/smoke.test.js`)**: Verified `an5-ir.json` matches `@an5/orm`'s `an5-ir.schema.json` contract (`schemaVersion: "1.0.0"`), TS/Python generated metadata (`contractVersion` / `CONTRACT_VERSION`) stay in sync, and `@an5/adapters` `assertCompatibleContractVersion` / `setAdapterMetadata` reject mismatched major versions and malformed values.
 - **npm provenance attestation in release workflow (`.github/workflows/ci-release.yml`)**: Enabled `permissions: { contents: read, id-token: write }` and `npm publish --provenance --access public` on the `publish-npm` job for supply-chain verification on future npm releases.
