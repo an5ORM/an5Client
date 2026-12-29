@@ -76,6 +76,7 @@ export type EmbeddingConfigOrderByInput = {
 export type EmbeddingConfigFindManyArgs = {
     where?: EmbeddingConfigWhereInput;
     orderBy?: EmbeddingConfigOrderByInput | EmbeddingConfigOrderByInput[];
+    cursor?: EmbeddingConfigWhereInput;
     take?: number;
     skip?: number;
     distinct?: EmbeddingConfigScalarFieldEnum | EmbeddingConfigScalarFieldEnum[];
@@ -86,6 +87,8 @@ export type EmbeddingConfigFindManyArgs = {
 export type EmbeddingConfigFindFirstArgs = {
     where?: EmbeddingConfigWhereInput;
     orderBy?: EmbeddingConfigOrderByInput | EmbeddingConfigOrderByInput[];
+    cursor?: EmbeddingConfigWhereInput;
+    skip?: number;
     distinct?: EmbeddingConfigScalarFieldEnum | EmbeddingConfigScalarFieldEnum[];
     include?: EmbeddingConfigInclude;
     select?: EmbeddingConfigSelect;

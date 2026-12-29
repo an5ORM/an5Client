@@ -76,6 +76,7 @@ export type LlmConfigOrderByInput = {
 export type LlmConfigFindManyArgs = {
     where?: LlmConfigWhereInput;
     orderBy?: LlmConfigOrderByInput | LlmConfigOrderByInput[];
+    cursor?: LlmConfigWhereInput;
     take?: number;
     skip?: number;
     distinct?: LlmConfigScalarFieldEnum | LlmConfigScalarFieldEnum[];
@@ -86,6 +87,8 @@ export type LlmConfigFindManyArgs = {
 export type LlmConfigFindFirstArgs = {
     where?: LlmConfigWhereInput;
     orderBy?: LlmConfigOrderByInput | LlmConfigOrderByInput[];
+    cursor?: LlmConfigWhereInput;
+    skip?: number;
     distinct?: LlmConfigScalarFieldEnum | LlmConfigScalarFieldEnum[];
     include?: LlmConfigInclude;
     select?: LlmConfigSelect;

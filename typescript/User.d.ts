@@ -48,6 +48,7 @@ export type UserOrderByInput = {
 export type UserFindManyArgs = {
     where?: UserWhereInput;
     orderBy?: UserOrderByInput | UserOrderByInput[];
+    cursor?: UserWhereInput;
     take?: number;
     skip?: number;
     distinct?: UserScalarFieldEnum | UserScalarFieldEnum[];
@@ -58,6 +59,8 @@ export type UserFindManyArgs = {
 export type UserFindFirstArgs = {
     where?: UserWhereInput;
     orderBy?: UserOrderByInput | UserOrderByInput[];
+    cursor?: UserWhereInput;
+    skip?: number;
     distinct?: UserScalarFieldEnum | UserScalarFieldEnum[];
     include?: UserInclude;
     select?: UserSelect;

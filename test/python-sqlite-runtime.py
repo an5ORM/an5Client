@@ -190,6 +190,25 @@ class GeneratedClientRuntime(unittest.TestCase):
                 client.user.find_first_or_throw(where=UserWhereInput(id=StringFilter(equals="nonexistent-id")))
             self.assertEqual(nf_ctx.exception.code, "P2025")
 
+            cursor_orders = client.order.find_many(
+                OrderFindManyArgs(
+                    order_by=OrderOrderByInput(id="asc"),
+                    cursor={"id": "o1"},
+                    skip=1,
+                    take=2,
+                )
+            )
+            self.assertEqual([o["id"] for o in cursor_orders], ["o2", "o3"])
+            cursor_back = client.order.find_many(
+                OrderFindManyArgs(
+                    order_by=OrderOrderByInput(id="asc"),
+                    cursor={"id": "o3"},
+                    skip=1,
+                    take=-2,
+                )
+            )
+            self.assertEqual([o["id"] for o in cursor_back], ["o1", "o2"])
+
             # Typed UserInclude, OrderInclude & UserFindUniqueArgs on generated an5Client schema
             self.assertTrue(UserInclude._an5_include)
             self.assertTrue(OrderInclude._an5_include)

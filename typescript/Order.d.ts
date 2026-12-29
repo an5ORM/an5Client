@@ -48,6 +48,7 @@ export type OrderOrderByInput = {
 export type OrderFindManyArgs = {
     where?: OrderWhereInput;
     orderBy?: OrderOrderByInput | OrderOrderByInput[];
+    cursor?: OrderWhereInput;
     take?: number;
     skip?: number;
     distinct?: OrderScalarFieldEnum | OrderScalarFieldEnum[];
@@ -58,6 +59,8 @@ export type OrderFindManyArgs = {
 export type OrderFindFirstArgs = {
     where?: OrderWhereInput;
     orderBy?: OrderOrderByInput | OrderOrderByInput[];
+    cursor?: OrderWhereInput;
+    skip?: number;
     distinct?: OrderScalarFieldEnum | OrderScalarFieldEnum[];
     include?: OrderInclude;
     select?: OrderSelect;
