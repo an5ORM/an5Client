@@ -23,6 +23,8 @@ export declare namespace An5 {
     type DateTimeNullableFilter = BaseAn5.DateTimeNullableFilter;
     type IntFieldUpdateOperationsInput = BaseAn5.IntFieldUpdateOperationsInput;
     type FloatFieldUpdateOperationsInput = BaseAn5.FloatFieldUpdateOperationsInput;
+    type TransactionIsolationLevel = BaseAn5.TransactionIsolationLevel;
+    type TransactionOptions = BaseAn5.TransactionOptions;
     const An5ClientKnownRequestError: typeof import("@an5/orm").An5ClientKnownRequestError;
     type EmbeddingConfig = EmbeddingConfigTypes.EmbeddingConfig;
     type EmbeddingConfigWhereInput = EmbeddingConfigTypes.EmbeddingConfigWhereInput;
@@ -120,11 +122,9 @@ export declare namespace An5 {
 export declare class An5Client {
     $connect(): Promise<void>;
     $disconnect(): Promise<void>;
-    $transaction<R>(fn: (tx: An5Client) => Promise<R>, options?: {
-        timeout?: number;
-    }): Promise<R>;
-    $transaction<R>(list: Promise<R>[]): Promise<R[]>;
-    $begin(): Promise<An5Client>;
+    $transaction<R>(fn: (tx: An5Client) => Promise<R>, options?: An5.TransactionOptions): Promise<R>;
+    $transaction<R>(list: Promise<R>[], options?: An5.TransactionOptions): Promise<R[]>;
+    $begin(_options?: An5.TransactionOptions): Promise<An5Client>;
     $commit(): Promise<void>;
     $rollback(): Promise<void>;
     $queryRaw<T = any>(_queryParts: TemplateStringsArray | string, ..._values: any[]): Promise<T>;

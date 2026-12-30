@@ -29,7 +29,7 @@ class An5Client {
     $connect() { return Promise.resolve(); }
     $disconnect() { return Promise.resolve(); }
     $transaction(fn, _options) { return typeof fn === 'function' ? fn(this) : Promise.all(fn); }
-    $begin() { return Promise.resolve(this); }
+    $begin(_options) { return Promise.resolve(this); }
     $commit() { return Promise.resolve(); }
     $rollback() { return Promise.resolve(); }
     $queryRaw(_queryParts, ..._values) { return Promise.resolve([]); }

@@ -426,6 +426,22 @@ def _run_live_generated_client_suite(test_case: unittest.TestCase, dialect: str,
             client.transaction(_abort)
         test_case.assertEqual(client.user.count(), 4)
 
+        if dialect == "sqlite":
+            iso_flag = client.transaction(
+                lambda tx: next(iter(tx.adapter.query_raw("PRAGMA read_uncommitted")[0].values())),
+                isolation_level="ReadUncommitted",
+                timeout=2.0,
+            )
+            test_case.assertEqual(iso_flag, 1)
+            test_case.assertEqual(next(iter(client.query_raw("PRAGMA read_uncommitted")[0].values())), 0)
+        elif dialect == "postgresql":
+            iso_name = client.transaction(
+                lambda tx: tx.query_raw("SHOW transaction_isolation")[0]["transaction_isolation"],
+                isolation_level="Serializable",
+                timeout=2.0,
+            )
+            test_case.assertEqual(iso_name, "serializable")
+
         test_case.assertEqual(client.order.delete_many()["count"], 3)
         test_case.assertEqual(client.user.delete_many()["count"], 4)
     finally:

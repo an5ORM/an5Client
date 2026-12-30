@@ -103,6 +103,11 @@ export declare namespace An5 {
         gte?: Date | string;
         not?: Date | string | DateTimeNullableFilter | null;
     };
+    type TransactionIsolationLevel = 'ReadUncommitted' | 'ReadCommitted' | 'RepeatableRead' | 'Serializable' | 'Snapshot';
+    type TransactionOptions = {
+        isolationLevel?: TransactionIsolationLevel;
+        timeout?: number;
+    };
 }
 export interface TableClient<T, WhereInput = any, _Select = any, Include = any, CreateInput = any, UpdateInput = any, FindManyArgs = any, FindFirstArgs = any, FindUniqueArgs = any, CreateArgs = any, UpdateArgs = any, UpsertArgs = any, DeleteArgs = any, AggregateArgs = any, GroupByArgs = any, CreateManyArgs = {
     data: CreateInput[];
