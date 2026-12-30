@@ -24,7 +24,7 @@ from .an5_orm_types import (
     OrderAggregateHavingInput, OrderGroupByArgs,
     OrderOmit, OrderInclude, OrderFindManyArgs, OrderFindFirstArgs, OrderFindUniqueArgs,
 )
-from .an5_client import An5Client, An5NotFoundError
+from .an5_client import An5Client, An5DatabaseError, An5NotFoundError
 
 __all__ = [
     "MODEL_TO_TABLE",
@@ -32,6 +32,7 @@ __all__ = [
     "MODEL_FIELDS",
     "RELATION_MAP",
     "An5Client",
+    "An5DatabaseError",
     "An5NotFoundError",
     "StringFilter", "IntFilter", "NumberFilter", "BoolFilter", "DateTimeFilter",
     "EmbeddingConfig",

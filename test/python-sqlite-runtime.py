@@ -13,7 +13,7 @@ adapter_source = root.parent / "an5Adapters" / "python"
 if adapter_source.is_dir():
     sys.path.insert(0, str(adapter_source))
 from an5_adapter import set_adapter_metadata
-from an5_client import An5Client, An5NotFoundError
+from an5_client import An5Client, An5DatabaseError, An5NotFoundError
 from an5_metadata import MODEL_FIELDS, MODEL_TO_TABLE, RELATION_MAP
 from an5_orm_types import (
     IntFilter,
@@ -441,6 +441,10 @@ def _run_live_generated_client_suite(test_case: unittest.TestCase, dialect: str,
                 timeout=2.0,
             )
             test_case.assertEqual(iso_name, "serializable")
+
+        with test_case.assertRaises(An5DatabaseError) as dup_ctx:
+            client.user.create({"id": "dup_test_id", "email": "tx@example.com", "name": "DupEmail"})
+        test_case.assertEqual(dup_ctx.exception.code, "P2002")
 
         test_case.assertEqual(client.order.delete_many()["count"], 3)
         test_case.assertEqual(client.user.delete_many()["count"], 4)
