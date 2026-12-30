@@ -10,6 +10,8 @@ import * as UserTypes from './User';
 import * as OrderTypes from './Order';
 export declare namespace An5 {
     type SortOrder = BaseAn5.SortOrder;
+    type NullsOrder = BaseAn5.NullsOrder;
+    type SortOrderInput = BaseAn5.SortOrderInput;
     type QueryMode = BaseAn5.QueryMode;
     type StringFilter = BaseAn5.StringFilter;
     type StringNullableFilter = BaseAn5.StringNullableFilter;

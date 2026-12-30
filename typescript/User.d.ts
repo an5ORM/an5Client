@@ -42,7 +42,7 @@ export type UserOmit = {
 export type UserOrderByInput = {
     id?: An5.SortOrder;
     email?: An5.SortOrder;
-    name?: An5.SortOrder;
+    name?: An5.SortOrder | An5.SortOrderInput;
     createdAt?: An5.SortOrder;
 };
 export type UserFindManyArgs = {

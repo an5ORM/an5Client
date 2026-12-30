@@ -67,8 +67,8 @@ export type LlmConfigOrderByInput = {
     id?: An5.SortOrder;
     provider?: An5.SortOrder;
     apiKey?: An5.SortOrder;
-    model?: An5.SortOrder;
-    endpoint?: An5.SortOrder;
+    model?: An5.SortOrder | An5.SortOrderInput;
+    endpoint?: An5.SortOrder | An5.SortOrderInput;
     isActive?: An5.SortOrder;
     createdAt?: An5.SortOrder;
     updatedAt?: An5.SortOrder;

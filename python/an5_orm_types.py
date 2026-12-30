@@ -79,6 +79,12 @@ class DateTimeFilter:
     lt: Optional[datetime] = None
     lte: Optional[datetime] = None
 
+@dataclass
+class SortOrderInput:
+    """Type-safe sort direction with optional NULLS placement ('first' or 'last')."""
+    sort: str = "asc"
+    nulls: Optional[str] = None
+
 # ─── EmbeddingConfig ORM Types ────────────────────────────────────────────────────────
 
 @dataclass
@@ -98,15 +104,15 @@ class EmbeddingConfigWhereInput:
 
 @dataclass
 class EmbeddingConfigOrderByInput:
-    """Type-safe ORDER BY for EmbeddingConfig queries. Value: 'asc' or 'desc'."""
-    id: Optional[str] = None
-    provider: Optional[str] = None
-    api_key: Optional[str] = None
-    model: Optional[str] = None
-    endpoint: Optional[str] = None
-    is_active: Optional[str] = None
-    created_at: Optional[str] = None
-    updated_at: Optional[str] = None
+    """Type-safe ORDER BY for EmbeddingConfig queries. Value: 'asc', 'desc', or SortOrderInput."""
+    id: Optional[Union[str, SortOrderInput, Dict[str, Any]]] = None
+    provider: Optional[Union[str, SortOrderInput, Dict[str, Any]]] = None
+    api_key: Optional[Union[str, SortOrderInput, Dict[str, Any]]] = None
+    model: Optional[Union[str, SortOrderInput, Dict[str, Any]]] = None
+    endpoint: Optional[Union[str, SortOrderInput, Dict[str, Any]]] = None
+    is_active: Optional[Union[str, SortOrderInput, Dict[str, Any]]] = None
+    created_at: Optional[Union[str, SortOrderInput, Dict[str, Any]]] = None
+    updated_at: Optional[Union[str, SortOrderInput, Dict[str, Any]]] = None
 
 @dataclass
 class EmbeddingConfigCreateInput:
@@ -152,7 +158,7 @@ class EmbeddingConfigInclude:
 class EmbeddingConfigFindManyArgs:
     """ORM-style args for EmbeddingConfig.find_many()."""
     where: Optional[EmbeddingConfigWhereInput] = None
-    order_by: Optional[EmbeddingConfigOrderByInput] = None
+    order_by: Optional[Union[EmbeddingConfigOrderByInput, List[EmbeddingConfigOrderByInput], Dict[str, Any], List[Dict[str, Any]]]] = None
     cursor: Optional[EmbeddingConfigWhereInput] = None
     take: Optional[int] = None
     skip: int = 0
@@ -165,7 +171,7 @@ class EmbeddingConfigFindManyArgs:
 class EmbeddingConfigFindFirstArgs:
     """ORM-style args for EmbeddingConfig.find_first()."""
     where: Optional[EmbeddingConfigWhereInput] = None
-    order_by: Optional[EmbeddingConfigOrderByInput] = None
+    order_by: Optional[Union[EmbeddingConfigOrderByInput, List[EmbeddingConfigOrderByInput], Dict[str, Any], List[Dict[str, Any]]]] = None
     cursor: Optional[EmbeddingConfigWhereInput] = None
     skip: int = 0
     distinct: Optional[Union[str, List[str]]] = None
@@ -225,7 +231,7 @@ class EmbeddingConfigGroupByArgs:
     by: Union[str, List[str]]
     where: Optional[EmbeddingConfigWhereInput] = None
     having: Optional[EmbeddingConfigAggregateHavingInput] = None
-    order_by: Optional[Union[EmbeddingConfigOrderByInput, List[EmbeddingConfigOrderByInput]]] = None
+    order_by: Optional[Union[EmbeddingConfigOrderByInput, List[EmbeddingConfigOrderByInput], Dict[str, Any], List[Dict[str, Any]]]] = None
     skip: int = 0
     take: Optional[int] = None
     _count: Optional[Union[bool, str, List[str], Dict[str, bool]]] = None
@@ -253,15 +259,15 @@ class LlmConfigWhereInput:
 
 @dataclass
 class LlmConfigOrderByInput:
-    """Type-safe ORDER BY for LlmConfig queries. Value: 'asc' or 'desc'."""
-    id: Optional[str] = None
-    provider: Optional[str] = None
-    api_key: Optional[str] = None
-    model: Optional[str] = None
-    endpoint: Optional[str] = None
-    is_active: Optional[str] = None
-    created_at: Optional[str] = None
-    updated_at: Optional[str] = None
+    """Type-safe ORDER BY for LlmConfig queries. Value: 'asc', 'desc', or SortOrderInput."""
+    id: Optional[Union[str, SortOrderInput, Dict[str, Any]]] = None
+    provider: Optional[Union[str, SortOrderInput, Dict[str, Any]]] = None
+    api_key: Optional[Union[str, SortOrderInput, Dict[str, Any]]] = None
+    model: Optional[Union[str, SortOrderInput, Dict[str, Any]]] = None
+    endpoint: Optional[Union[str, SortOrderInput, Dict[str, Any]]] = None
+    is_active: Optional[Union[str, SortOrderInput, Dict[str, Any]]] = None
+    created_at: Optional[Union[str, SortOrderInput, Dict[str, Any]]] = None
+    updated_at: Optional[Union[str, SortOrderInput, Dict[str, Any]]] = None
 
 @dataclass
 class LlmConfigCreateInput:
@@ -307,7 +313,7 @@ class LlmConfigInclude:
 class LlmConfigFindManyArgs:
     """ORM-style args for LlmConfig.find_many()."""
     where: Optional[LlmConfigWhereInput] = None
-    order_by: Optional[LlmConfigOrderByInput] = None
+    order_by: Optional[Union[LlmConfigOrderByInput, List[LlmConfigOrderByInput], Dict[str, Any], List[Dict[str, Any]]]] = None
     cursor: Optional[LlmConfigWhereInput] = None
     take: Optional[int] = None
     skip: int = 0
@@ -320,7 +326,7 @@ class LlmConfigFindManyArgs:
 class LlmConfigFindFirstArgs:
     """ORM-style args for LlmConfig.find_first()."""
     where: Optional[LlmConfigWhereInput] = None
-    order_by: Optional[LlmConfigOrderByInput] = None
+    order_by: Optional[Union[LlmConfigOrderByInput, List[LlmConfigOrderByInput], Dict[str, Any], List[Dict[str, Any]]]] = None
     cursor: Optional[LlmConfigWhereInput] = None
     skip: int = 0
     distinct: Optional[Union[str, List[str]]] = None
@@ -380,7 +386,7 @@ class LlmConfigGroupByArgs:
     by: Union[str, List[str]]
     where: Optional[LlmConfigWhereInput] = None
     having: Optional[LlmConfigAggregateHavingInput] = None
-    order_by: Optional[Union[LlmConfigOrderByInput, List[LlmConfigOrderByInput]]] = None
+    order_by: Optional[Union[LlmConfigOrderByInput, List[LlmConfigOrderByInput], Dict[str, Any], List[Dict[str, Any]]]] = None
     skip: int = 0
     take: Optional[int] = None
     _count: Optional[Union[bool, str, List[str], Dict[str, bool]]] = None
@@ -404,11 +410,11 @@ class UserWhereInput:
 
 @dataclass
 class UserOrderByInput:
-    """Type-safe ORDER BY for User queries. Value: 'asc' or 'desc'."""
-    id: Optional[str] = None
-    email: Optional[str] = None
-    name: Optional[str] = None
-    created_at: Optional[str] = None
+    """Type-safe ORDER BY for User queries. Value: 'asc', 'desc', or SortOrderInput."""
+    id: Optional[Union[str, SortOrderInput, Dict[str, Any]]] = None
+    email: Optional[Union[str, SortOrderInput, Dict[str, Any]]] = None
+    name: Optional[Union[str, SortOrderInput, Dict[str, Any]]] = None
+    created_at: Optional[Union[str, SortOrderInput, Dict[str, Any]]] = None
 
 @dataclass
 class UserCreateInput:
@@ -442,7 +448,7 @@ class UserInclude:
 class UserFindManyArgs:
     """ORM-style args for User.find_many()."""
     where: Optional[UserWhereInput] = None
-    order_by: Optional[UserOrderByInput] = None
+    order_by: Optional[Union[UserOrderByInput, List[UserOrderByInput], Dict[str, Any], List[Dict[str, Any]]]] = None
     cursor: Optional[UserWhereInput] = None
     take: Optional[int] = None
     skip: int = 0
@@ -455,7 +461,7 @@ class UserFindManyArgs:
 class UserFindFirstArgs:
     """ORM-style args for User.find_first()."""
     where: Optional[UserWhereInput] = None
-    order_by: Optional[UserOrderByInput] = None
+    order_by: Optional[Union[UserOrderByInput, List[UserOrderByInput], Dict[str, Any], List[Dict[str, Any]]]] = None
     cursor: Optional[UserWhereInput] = None
     skip: int = 0
     distinct: Optional[Union[str, List[str]]] = None
@@ -511,7 +517,7 @@ class UserGroupByArgs:
     by: Union[str, List[str]]
     where: Optional[UserWhereInput] = None
     having: Optional[UserAggregateHavingInput] = None
-    order_by: Optional[Union[UserOrderByInput, List[UserOrderByInput]]] = None
+    order_by: Optional[Union[UserOrderByInput, List[UserOrderByInput], Dict[str, Any], List[Dict[str, Any]]]] = None
     skip: int = 0
     take: Optional[int] = None
     _count: Optional[Union[bool, str, List[str], Dict[str, bool]]] = None
@@ -535,11 +541,11 @@ class OrderWhereInput:
 
 @dataclass
 class OrderOrderByInput:
-    """Type-safe ORDER BY for Order queries. Value: 'asc' or 'desc'."""
-    id: Optional[str] = None
-    user_id: Optional[str] = None
-    total: Optional[str] = None
-    created_at: Optional[str] = None
+    """Type-safe ORDER BY for Order queries. Value: 'asc', 'desc', or SortOrderInput."""
+    id: Optional[Union[str, SortOrderInput, Dict[str, Any]]] = None
+    user_id: Optional[Union[str, SortOrderInput, Dict[str, Any]]] = None
+    total: Optional[Union[str, SortOrderInput, Dict[str, Any]]] = None
+    created_at: Optional[Union[str, SortOrderInput, Dict[str, Any]]] = None
 
 @dataclass
 class OrderCreateInput:
@@ -573,7 +579,7 @@ class OrderInclude:
 class OrderFindManyArgs:
     """ORM-style args for Order.find_many()."""
     where: Optional[OrderWhereInput] = None
-    order_by: Optional[OrderOrderByInput] = None
+    order_by: Optional[Union[OrderOrderByInput, List[OrderOrderByInput], Dict[str, Any], List[Dict[str, Any]]]] = None
     cursor: Optional[OrderWhereInput] = None
     take: Optional[int] = None
     skip: int = 0
@@ -586,7 +592,7 @@ class OrderFindManyArgs:
 class OrderFindFirstArgs:
     """ORM-style args for Order.find_first()."""
     where: Optional[OrderWhereInput] = None
-    order_by: Optional[OrderOrderByInput] = None
+    order_by: Optional[Union[OrderOrderByInput, List[OrderOrderByInput], Dict[str, Any], List[Dict[str, Any]]]] = None
     cursor: Optional[OrderWhereInput] = None
     skip: int = 0
     distinct: Optional[Union[str, List[str]]] = None
@@ -642,7 +648,7 @@ class OrderGroupByArgs:
     by: Union[str, List[str]]
     where: Optional[OrderWhereInput] = None
     having: Optional[OrderAggregateHavingInput] = None
-    order_by: Optional[Union[OrderOrderByInput, List[OrderOrderByInput]]] = None
+    order_by: Optional[Union[OrderOrderByInput, List[OrderOrderByInput], Dict[str, Any], List[Dict[str, Any]]]] = None
     skip: int = 0
     take: Optional[int] = None
     _count: Optional[Union[bool, str, List[str], Dict[str, bool]]] = None

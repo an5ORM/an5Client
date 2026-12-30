@@ -3,6 +3,11 @@ export declare namespace An5 {
     const An5ClientKnownRequestError: typeof An5KnownError;
     type An5ClientKnownRequestError = An5KnownError;
     type SortOrder = 'asc' | 'desc';
+    type NullsOrder = 'first' | 'last';
+    type SortOrderInput = {
+        sort: SortOrder;
+        nulls?: NullsOrder;
+    };
     type QueryMode = 'default' | 'insensitive';
     type StringFilter = {
         equals?: string;
