@@ -186,7 +186,7 @@ export type LlmConfigDeleteArgs = {
 };
 export type LlmConfigAggregateArgs = {
     where?: LlmConfigWhereInput;
-    _count?: true | {
+    _count?: true | '_all' | {
         _all?: true;
         id?: true;
         provider?: true;
@@ -196,7 +196,7 @@ export type LlmConfigAggregateArgs = {
         isActive?: true;
         createdAt?: true;
         updatedAt?: true;
-    };
+    } | LlmConfigScalarFieldEnum | ('_all' | LlmConfigScalarFieldEnum)[];
     _sum?: {};
     _avg?: {};
     _min?: {
@@ -208,7 +208,7 @@ export type LlmConfigAggregateArgs = {
         isActive?: true;
         createdAt?: true;
         updatedAt?: true;
-    };
+    } | LlmConfigScalarFieldEnum | LlmConfigScalarFieldEnum[];
     _max?: {
         id?: true;
         provider?: true;
@@ -218,7 +218,7 @@ export type LlmConfigAggregateArgs = {
         isActive?: true;
         createdAt?: true;
         updatedAt?: true;
-    };
+    } | LlmConfigScalarFieldEnum | LlmConfigScalarFieldEnum[];
 };
 export type LlmConfigAggregateHavingInput = {
     AND?: LlmConfigAggregateHavingInput | LlmConfigAggregateHavingInput[];
@@ -273,7 +273,7 @@ export type LlmConfigGroupByArgs = {
     orderBy?: LlmConfigOrderByWithAggregationInput | LlmConfigOrderByWithAggregationInput[];
     skip?: number;
     take?: number;
-    _count?: true | {
+    _count?: true | '_all' | {
         _all?: true;
         id?: true;
         provider?: true;
@@ -283,7 +283,7 @@ export type LlmConfigGroupByArgs = {
         isActive?: true;
         createdAt?: true;
         updatedAt?: true;
-    };
+    } | LlmConfigScalarFieldEnum | ('_all' | LlmConfigScalarFieldEnum)[];
     _sum?: {};
     _avg?: {};
     _min?: {
@@ -295,7 +295,7 @@ export type LlmConfigGroupByArgs = {
         isActive?: true;
         createdAt?: true;
         updatedAt?: true;
-    };
+    } | LlmConfigScalarFieldEnum | LlmConfigScalarFieldEnum[];
     _max?: {
         id?: true;
         provider?: true;
@@ -305,6 +305,6 @@ export type LlmConfigGroupByArgs = {
         isActive?: true;
         createdAt?: true;
         updatedAt?: true;
-    };
+    } | LlmConfigScalarFieldEnum | LlmConfigScalarFieldEnum[];
 };
 export type LlmConfigTableClient = TableClient<LlmConfig, LlmConfigWhereInput, LlmConfigSelect, LlmConfigInclude, LlmConfigCreateInput, LlmConfigUpdateInput, LlmConfigFindManyArgs, LlmConfigFindFirstArgs, LlmConfigFindUniqueArgs, LlmConfigCreateArgs, LlmConfigUpdateArgs, LlmConfigUpsertArgs, LlmConfigDeleteArgs, LlmConfigAggregateArgs, LlmConfigGroupByArgs, LlmConfigCreateManyArgs, LlmConfigCreateManyAndReturnArgs, LlmConfigUpdateManyArgs, LlmConfigUpdateManyAndReturnArgs>;

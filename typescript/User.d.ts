@@ -146,13 +146,13 @@ export type UserDeleteArgs = {
 };
 export type UserAggregateArgs = {
     where?: UserWhereInput;
-    _count?: true | {
+    _count?: true | '_all' | {
         _all?: true;
         id?: true;
         email?: true;
         name?: true;
         createdAt?: true;
-    };
+    } | UserScalarFieldEnum | ('_all' | UserScalarFieldEnum)[];
     _sum?: {};
     _avg?: {};
     _min?: {
@@ -160,13 +160,13 @@ export type UserAggregateArgs = {
         email?: true;
         name?: true;
         createdAt?: true;
-    };
+    } | UserScalarFieldEnum | UserScalarFieldEnum[];
     _max?: {
         id?: true;
         email?: true;
         name?: true;
         createdAt?: true;
-    };
+    } | UserScalarFieldEnum | UserScalarFieldEnum[];
 };
 export type UserAggregateHavingInput = {
     AND?: UserAggregateHavingInput | UserAggregateHavingInput[];
@@ -205,13 +205,13 @@ export type UserGroupByArgs = {
     orderBy?: UserOrderByWithAggregationInput | UserOrderByWithAggregationInput[];
     skip?: number;
     take?: number;
-    _count?: true | {
+    _count?: true | '_all' | {
         _all?: true;
         id?: true;
         email?: true;
         name?: true;
         createdAt?: true;
-    };
+    } | UserScalarFieldEnum | ('_all' | UserScalarFieldEnum)[];
     _sum?: {};
     _avg?: {};
     _min?: {
@@ -219,12 +219,12 @@ export type UserGroupByArgs = {
         email?: true;
         name?: true;
         createdAt?: true;
-    };
+    } | UserScalarFieldEnum | UserScalarFieldEnum[];
     _max?: {
         id?: true;
         email?: true;
         name?: true;
         createdAt?: true;
-    };
+    } | UserScalarFieldEnum | UserScalarFieldEnum[];
 };
 export type UserTableClient = TableClient<User, UserWhereInput, UserSelect, UserInclude, UserCreateInput, UserUpdateInput, UserFindManyArgs, UserFindFirstArgs, UserFindUniqueArgs, UserCreateArgs, UserUpdateArgs, UserUpsertArgs, UserDeleteArgs, UserAggregateArgs, UserGroupByArgs, UserCreateManyArgs, UserCreateManyAndReturnArgs, UserUpdateManyArgs, UserUpdateManyAndReturnArgs>;

@@ -150,31 +150,31 @@ export type OrderDeleteArgs = {
 };
 export type OrderAggregateArgs = {
     where?: OrderWhereInput;
-    _count?: true | {
+    _count?: true | '_all' | {
         _all?: true;
         id?: true;
         userId?: true;
         total?: true;
         createdAt?: true;
-    };
+    } | OrderScalarFieldEnum | ('_all' | OrderScalarFieldEnum)[];
     _sum?: {
         total?: true;
-    };
+    } | 'total' | ('total')[];
     _avg?: {
         total?: true;
-    };
+    } | 'total' | ('total')[];
     _min?: {
         id?: true;
         userId?: true;
         total?: true;
         createdAt?: true;
-    };
+    } | OrderScalarFieldEnum | OrderScalarFieldEnum[];
     _max?: {
         id?: true;
         userId?: true;
         total?: true;
         createdAt?: true;
-    };
+    } | OrderScalarFieldEnum | OrderScalarFieldEnum[];
 };
 export type OrderAggregateHavingInput = {
     AND?: OrderAggregateHavingInput | OrderAggregateHavingInput[];
@@ -217,30 +217,30 @@ export type OrderGroupByArgs = {
     orderBy?: OrderOrderByWithAggregationInput | OrderOrderByWithAggregationInput[];
     skip?: number;
     take?: number;
-    _count?: true | {
+    _count?: true | '_all' | {
         _all?: true;
         id?: true;
         userId?: true;
         total?: true;
         createdAt?: true;
-    };
+    } | OrderScalarFieldEnum | ('_all' | OrderScalarFieldEnum)[];
     _sum?: {
         total?: true;
-    };
+    } | 'total' | ('total')[];
     _avg?: {
         total?: true;
-    };
+    } | 'total' | ('total')[];
     _min?: {
         id?: true;
         userId?: true;
         total?: true;
         createdAt?: true;
-    };
+    } | OrderScalarFieldEnum | OrderScalarFieldEnum[];
     _max?: {
         id?: true;
         userId?: true;
         total?: true;
         createdAt?: true;
-    };
+    } | OrderScalarFieldEnum | OrderScalarFieldEnum[];
 };
 export type OrderTableClient = TableClient<Order, OrderWhereInput, OrderSelect, OrderInclude, OrderCreateInput, OrderUpdateInput, OrderFindManyArgs, OrderFindFirstArgs, OrderFindUniqueArgs, OrderCreateArgs, OrderUpdateArgs, OrderUpsertArgs, OrderDeleteArgs, OrderAggregateArgs, OrderGroupByArgs, OrderCreateManyArgs, OrderCreateManyAndReturnArgs, OrderUpdateManyArgs, OrderUpdateManyAndReturnArgs>;

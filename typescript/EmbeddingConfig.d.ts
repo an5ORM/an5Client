@@ -186,7 +186,7 @@ export type EmbeddingConfigDeleteArgs = {
 };
 export type EmbeddingConfigAggregateArgs = {
     where?: EmbeddingConfigWhereInput;
-    _count?: true | {
+    _count?: true | '_all' | {
         _all?: true;
         id?: true;
         provider?: true;
@@ -196,7 +196,7 @@ export type EmbeddingConfigAggregateArgs = {
         isActive?: true;
         createdAt?: true;
         updatedAt?: true;
-    };
+    } | EmbeddingConfigScalarFieldEnum | ('_all' | EmbeddingConfigScalarFieldEnum)[];
     _sum?: {};
     _avg?: {};
     _min?: {
@@ -208,7 +208,7 @@ export type EmbeddingConfigAggregateArgs = {
         isActive?: true;
         createdAt?: true;
         updatedAt?: true;
-    };
+    } | EmbeddingConfigScalarFieldEnum | EmbeddingConfigScalarFieldEnum[];
     _max?: {
         id?: true;
         provider?: true;
@@ -218,7 +218,7 @@ export type EmbeddingConfigAggregateArgs = {
         isActive?: true;
         createdAt?: true;
         updatedAt?: true;
-    };
+    } | EmbeddingConfigScalarFieldEnum | EmbeddingConfigScalarFieldEnum[];
 };
 export type EmbeddingConfigAggregateHavingInput = {
     AND?: EmbeddingConfigAggregateHavingInput | EmbeddingConfigAggregateHavingInput[];
@@ -273,7 +273,7 @@ export type EmbeddingConfigGroupByArgs = {
     orderBy?: EmbeddingConfigOrderByWithAggregationInput | EmbeddingConfigOrderByWithAggregationInput[];
     skip?: number;
     take?: number;
-    _count?: true | {
+    _count?: true | '_all' | {
         _all?: true;
         id?: true;
         provider?: true;
@@ -283,7 +283,7 @@ export type EmbeddingConfigGroupByArgs = {
         isActive?: true;
         createdAt?: true;
         updatedAt?: true;
-    };
+    } | EmbeddingConfigScalarFieldEnum | ('_all' | EmbeddingConfigScalarFieldEnum)[];
     _sum?: {};
     _avg?: {};
     _min?: {
@@ -295,7 +295,7 @@ export type EmbeddingConfigGroupByArgs = {
         isActive?: true;
         createdAt?: true;
         updatedAt?: true;
-    };
+    } | EmbeddingConfigScalarFieldEnum | EmbeddingConfigScalarFieldEnum[];
     _max?: {
         id?: true;
         provider?: true;
@@ -305,6 +305,6 @@ export type EmbeddingConfigGroupByArgs = {
         isActive?: true;
         createdAt?: true;
         updatedAt?: true;
-    };
+    } | EmbeddingConfigScalarFieldEnum | EmbeddingConfigScalarFieldEnum[];
 };
 export type EmbeddingConfigTableClient = TableClient<EmbeddingConfig, EmbeddingConfigWhereInput, EmbeddingConfigSelect, EmbeddingConfigInclude, EmbeddingConfigCreateInput, EmbeddingConfigUpdateInput, EmbeddingConfigFindManyArgs, EmbeddingConfigFindFirstArgs, EmbeddingConfigFindUniqueArgs, EmbeddingConfigCreateArgs, EmbeddingConfigUpdateArgs, EmbeddingConfigUpsertArgs, EmbeddingConfigDeleteArgs, EmbeddingConfigAggregateArgs, EmbeddingConfigGroupByArgs, EmbeddingConfigCreateManyArgs, EmbeddingConfigCreateManyAndReturnArgs, EmbeddingConfigUpdateManyArgs, EmbeddingConfigUpdateManyAndReturnArgs>;
