@@ -40,6 +40,7 @@ export declare namespace An5 {
     type EmbeddingConfigCreateInput = EmbeddingConfigTypes.EmbeddingConfigCreateInput;
     type EmbeddingConfigUpdateInput = EmbeddingConfigTypes.EmbeddingConfigUpdateInput;
     type EmbeddingConfigOrderByInput = EmbeddingConfigTypes.EmbeddingConfigOrderByInput;
+    type EmbeddingConfigOrderByWithAggregationInput = EmbeddingConfigTypes.EmbeddingConfigOrderByWithAggregationInput;
     type EmbeddingConfigFindManyArgs = EmbeddingConfigTypes.EmbeddingConfigFindManyArgs;
     type EmbeddingConfigFindFirstArgs = EmbeddingConfigTypes.EmbeddingConfigFindFirstArgs;
     type EmbeddingConfigFindUniqueArgs = EmbeddingConfigTypes.EmbeddingConfigFindUniqueArgs;
@@ -63,6 +64,7 @@ export declare namespace An5 {
     type LlmConfigCreateInput = LlmConfigTypes.LlmConfigCreateInput;
     type LlmConfigUpdateInput = LlmConfigTypes.LlmConfigUpdateInput;
     type LlmConfigOrderByInput = LlmConfigTypes.LlmConfigOrderByInput;
+    type LlmConfigOrderByWithAggregationInput = LlmConfigTypes.LlmConfigOrderByWithAggregationInput;
     type LlmConfigFindManyArgs = LlmConfigTypes.LlmConfigFindManyArgs;
     type LlmConfigFindFirstArgs = LlmConfigTypes.LlmConfigFindFirstArgs;
     type LlmConfigFindUniqueArgs = LlmConfigTypes.LlmConfigFindUniqueArgs;
@@ -86,6 +88,7 @@ export declare namespace An5 {
     type UserCreateInput = UserTypes.UserCreateInput;
     type UserUpdateInput = UserTypes.UserUpdateInput;
     type UserOrderByInput = UserTypes.UserOrderByInput;
+    type UserOrderByWithAggregationInput = UserTypes.UserOrderByWithAggregationInput;
     type UserFindManyArgs = UserTypes.UserFindManyArgs;
     type UserFindFirstArgs = UserTypes.UserFindFirstArgs;
     type UserFindUniqueArgs = UserTypes.UserFindUniqueArgs;
@@ -109,6 +112,7 @@ export declare namespace An5 {
     type OrderCreateInput = OrderTypes.OrderCreateInput;
     type OrderUpdateInput = OrderTypes.OrderUpdateInput;
     type OrderOrderByInput = OrderTypes.OrderOrderByInput;
+    type OrderOrderByWithAggregationInput = OrderTypes.OrderOrderByWithAggregationInput;
     type OrderFindManyArgs = OrderTypes.OrderFindManyArgs;
     type OrderFindFirstArgs = OrderTypes.OrderFindFirstArgs;
     type OrderFindUniqueArgs = OrderTypes.OrderFindUniqueArgs;

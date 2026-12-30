@@ -45,6 +45,29 @@ export type UserOrderByInput = {
     name?: An5.SortOrder | An5.SortOrderInput;
     createdAt?: An5.SortOrder;
 };
+export type UserOrderByWithAggregationInput = UserOrderByInput & {
+    _count?: An5.SortOrder | An5.SortOrderInput | {
+        _all?: An5.SortOrder | An5.SortOrderInput;
+        id?: An5.SortOrder | An5.SortOrderInput;
+        email?: An5.SortOrder | An5.SortOrderInput;
+        name?: An5.SortOrder | An5.SortOrderInput;
+        createdAt?: An5.SortOrder | An5.SortOrderInput;
+    };
+    _sum?: {};
+    _avg?: {};
+    _min?: {
+        id?: An5.SortOrder | An5.SortOrderInput;
+        email?: An5.SortOrder | An5.SortOrderInput;
+        name?: An5.SortOrder | An5.SortOrderInput;
+        createdAt?: An5.SortOrder | An5.SortOrderInput;
+    };
+    _max?: {
+        id?: An5.SortOrder | An5.SortOrderInput;
+        email?: An5.SortOrder | An5.SortOrderInput;
+        name?: An5.SortOrder | An5.SortOrderInput;
+        createdAt?: An5.SortOrder | An5.SortOrderInput;
+    };
+};
 export type UserFindManyArgs = {
     where?: UserWhereInput;
     orderBy?: UserOrderByInput | UserOrderByInput[];
@@ -179,7 +202,7 @@ export type UserGroupByArgs = {
     by: UserScalarFieldEnum | UserScalarFieldEnum[];
     where?: UserWhereInput;
     having?: UserAggregateHavingInput;
-    orderBy?: UserOrderByInput | UserOrderByInput[];
+    orderBy?: UserOrderByWithAggregationInput | UserOrderByWithAggregationInput[];
     skip?: number;
     take?: number;
     _count?: true | {

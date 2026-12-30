@@ -73,6 +73,41 @@ export type LlmConfigOrderByInput = {
     createdAt?: An5.SortOrder;
     updatedAt?: An5.SortOrder;
 };
+export type LlmConfigOrderByWithAggregationInput = LlmConfigOrderByInput & {
+    _count?: An5.SortOrder | An5.SortOrderInput | {
+        _all?: An5.SortOrder | An5.SortOrderInput;
+        id?: An5.SortOrder | An5.SortOrderInput;
+        provider?: An5.SortOrder | An5.SortOrderInput;
+        apiKey?: An5.SortOrder | An5.SortOrderInput;
+        model?: An5.SortOrder | An5.SortOrderInput;
+        endpoint?: An5.SortOrder | An5.SortOrderInput;
+        isActive?: An5.SortOrder | An5.SortOrderInput;
+        createdAt?: An5.SortOrder | An5.SortOrderInput;
+        updatedAt?: An5.SortOrder | An5.SortOrderInput;
+    };
+    _sum?: {};
+    _avg?: {};
+    _min?: {
+        id?: An5.SortOrder | An5.SortOrderInput;
+        provider?: An5.SortOrder | An5.SortOrderInput;
+        apiKey?: An5.SortOrder | An5.SortOrderInput;
+        model?: An5.SortOrder | An5.SortOrderInput;
+        endpoint?: An5.SortOrder | An5.SortOrderInput;
+        isActive?: An5.SortOrder | An5.SortOrderInput;
+        createdAt?: An5.SortOrder | An5.SortOrderInput;
+        updatedAt?: An5.SortOrder | An5.SortOrderInput;
+    };
+    _max?: {
+        id?: An5.SortOrder | An5.SortOrderInput;
+        provider?: An5.SortOrder | An5.SortOrderInput;
+        apiKey?: An5.SortOrder | An5.SortOrderInput;
+        model?: An5.SortOrder | An5.SortOrderInput;
+        endpoint?: An5.SortOrder | An5.SortOrderInput;
+        isActive?: An5.SortOrder | An5.SortOrderInput;
+        createdAt?: An5.SortOrder | An5.SortOrderInput;
+        updatedAt?: An5.SortOrder | An5.SortOrderInput;
+    };
+};
 export type LlmConfigFindManyArgs = {
     where?: LlmConfigWhereInput;
     orderBy?: LlmConfigOrderByInput | LlmConfigOrderByInput[];
@@ -235,7 +270,7 @@ export type LlmConfigGroupByArgs = {
     by: LlmConfigScalarFieldEnum | LlmConfigScalarFieldEnum[];
     where?: LlmConfigWhereInput;
     having?: LlmConfigAggregateHavingInput;
-    orderBy?: LlmConfigOrderByInput | LlmConfigOrderByInput[];
+    orderBy?: LlmConfigOrderByWithAggregationInput | LlmConfigOrderByWithAggregationInput[];
     skip?: number;
     take?: number;
     _count?: true | {

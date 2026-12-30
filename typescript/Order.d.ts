@@ -45,6 +45,33 @@ export type OrderOrderByInput = {
     total?: An5.SortOrder;
     createdAt?: An5.SortOrder;
 };
+export type OrderOrderByWithAggregationInput = OrderOrderByInput & {
+    _count?: An5.SortOrder | An5.SortOrderInput | {
+        _all?: An5.SortOrder | An5.SortOrderInput;
+        id?: An5.SortOrder | An5.SortOrderInput;
+        userId?: An5.SortOrder | An5.SortOrderInput;
+        total?: An5.SortOrder | An5.SortOrderInput;
+        createdAt?: An5.SortOrder | An5.SortOrderInput;
+    };
+    _sum?: {
+        total?: An5.SortOrder | An5.SortOrderInput;
+    };
+    _avg?: {
+        total?: An5.SortOrder | An5.SortOrderInput;
+    };
+    _min?: {
+        id?: An5.SortOrder | An5.SortOrderInput;
+        userId?: An5.SortOrder | An5.SortOrderInput;
+        total?: An5.SortOrder | An5.SortOrderInput;
+        createdAt?: An5.SortOrder | An5.SortOrderInput;
+    };
+    _max?: {
+        id?: An5.SortOrder | An5.SortOrderInput;
+        userId?: An5.SortOrder | An5.SortOrderInput;
+        total?: An5.SortOrder | An5.SortOrderInput;
+        createdAt?: An5.SortOrder | An5.SortOrderInput;
+    };
+};
 export type OrderFindManyArgs = {
     where?: OrderWhereInput;
     orderBy?: OrderOrderByInput | OrderOrderByInput[];
@@ -187,7 +214,7 @@ export type OrderGroupByArgs = {
     by: OrderScalarFieldEnum | OrderScalarFieldEnum[];
     where?: OrderWhereInput;
     having?: OrderAggregateHavingInput;
-    orderBy?: OrderOrderByInput | OrderOrderByInput[];
+    orderBy?: OrderOrderByWithAggregationInput | OrderOrderByWithAggregationInput[];
     skip?: number;
     take?: number;
     _count?: true | {
