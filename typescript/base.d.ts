@@ -108,6 +108,29 @@ export declare namespace An5 {
         isolationLevel?: TransactionIsolationLevel;
         timeout?: number;
     };
+    type An5MiddlewareParams = {
+        model?: string;
+        action: string;
+        args: any;
+        run: (args?: any) => Promise<any>;
+    };
+    type An5Middleware = (params: An5MiddlewareParams) => Promise<any>;
+    type An5QueryEvent = {
+        timestamp: Date;
+        query: string;
+        params?: Record<string, any>;
+        duration: number;
+        dialect: string;
+    };
+    type An5ErrorEvent = {
+        timestamp: Date;
+        query: string;
+        params?: Record<string, any>;
+        duration: number;
+        dialect: string;
+        error: Error;
+        message: string;
+    };
 }
 export interface TableClient<T, WhereInput = any, _Select = any, Include = any, CreateInput = any, UpdateInput = any, FindManyArgs = any, FindFirstArgs = any, FindUniqueArgs = any, CreateArgs = any, UpdateArgs = any, UpsertArgs = any, DeleteArgs = any, AggregateArgs = any, GroupByArgs = any, CreateManyArgs = {
     data: CreateInput[];

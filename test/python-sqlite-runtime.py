@@ -97,6 +97,50 @@ class GeneratedClientRuntime(unittest.TestCase):
         with self.assertRaises(ValueError):
             An5Client("sqlite::memory:", pool_min=-1)
 
+    def test_client_middleware_and_event_telemetry(self):
+        with An5Client("sqlite::memory:") as mw_client:
+            mw_client.execute_raw("CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT)")
+            mw_client.execute_raw("CREATE VIEW user_view AS SELECT id, email, name FROM users")
+
+            trace = []
+            query_events = []
+            error_events = []
+
+            def audit_middleware(params):
+                trace.append(f"{params.get('model')}.{params['action']}")
+                if params.get("model") == "User" and params["action"] == "create":
+                    data = dict(params["args"].get("data") or {})
+                    data["name"] = str(data.get("name") or "").strip()
+                    return params["run"]({**params["args"], "data": data})
+                res = params["run"](params["args"])
+                if params.get("model") == "user_view" and params["action"] == "find_many":
+                    return [{**r, "via_mw": True} for r in res]
+                return res
+
+            chained = mw_client.on("query", query_events.append).on("error", error_events.append).use(audit_middleware)
+            self.assertIs(chained, mw_client)
+
+            created = mw_client.user.create({"id": "mw1", "email": "mw@example.com", "name": "  Trimmed  "})
+            self.assertEqual(created["name"], "Trimmed")
+            view_rows = mw_client.view("user_view").find_many(order_by={"id": "asc"})
+            self.assertEqual(len(view_rows), 1)
+            self.assertTrue(view_rows[0]["via_mw"])
+            mw_client.execute_raw("UPDATE users SET name = ? WHERE id = ?", "Updated", "mw1")
+
+            self.assertEqual(trace, ["User.create", "user_view.find_many", "None.execute_raw"])
+            self.assertTrue(any(ev.get("dialect") == "sqlite" and isinstance(ev.get("duration"), (int, float)) for ev in query_events))
+
+            with self.assertRaises(An5DatabaseError) as err_ctx:
+                mw_client.user.create({"id": "mw2", "email": "mw@example.com", "name": "Dup"})
+            self.assertEqual(err_ctx.exception.code, "P2002")
+            self.assertEqual(len(error_events), 1)
+            self.assertEqual(error_events[0]["error"].code, "P2002")
+
+            count_before = len(query_events)
+            mw_client.off("query", query_events.append)
+            self.assertEqual(mw_client.user.count(), 1)
+            self.assertEqual(len(query_events), count_before)
+
     def test_typed_dataclasses_snake_case_keys_and_strict_validation(self):
         with tempfile.TemporaryDirectory(prefix="an5-client-python-") as directory:
             client = An5Client("sqlite:" + str(Path(directory) / "typed.sqlite"))

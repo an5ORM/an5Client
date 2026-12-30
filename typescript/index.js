@@ -28,6 +28,10 @@ var An5;
 class An5Client {
     $connect() { return Promise.resolve(); }
     $disconnect() { return Promise.resolve(); }
+    $on(_event, _callback) { return this; }
+    $off(_event, _callback) { return this; }
+    $emit(_event, ..._args) { }
+    $use(_middleware) { return this; }
     $transaction(fn, _options) { return typeof fn === 'function' ? fn(this) : Promise.all(fn); }
     $begin(_options) { return Promise.resolve(this); }
     $commit() { return Promise.resolve(); }

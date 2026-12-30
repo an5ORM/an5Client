@@ -25,6 +25,10 @@ export declare namespace An5 {
     type FloatFieldUpdateOperationsInput = BaseAn5.FloatFieldUpdateOperationsInput;
     type TransactionIsolationLevel = BaseAn5.TransactionIsolationLevel;
     type TransactionOptions = BaseAn5.TransactionOptions;
+    type An5MiddlewareParams = BaseAn5.An5MiddlewareParams;
+    type An5Middleware = BaseAn5.An5Middleware;
+    type An5QueryEvent = BaseAn5.An5QueryEvent;
+    type An5ErrorEvent = BaseAn5.An5ErrorEvent;
     const An5ClientKnownRequestError: typeof import("@an5/orm").An5ClientKnownRequestError;
     type EmbeddingConfig = EmbeddingConfigTypes.EmbeddingConfig;
     type EmbeddingConfigWhereInput = EmbeddingConfigTypes.EmbeddingConfigWhereInput;
@@ -122,6 +126,14 @@ export declare namespace An5 {
 export declare class An5Client {
     $connect(): Promise<void>;
     $disconnect(): Promise<void>;
+    $on(event: 'query', callback: (event: An5.An5QueryEvent) => void): this;
+    $on(event: 'error', callback: (event: An5.An5ErrorEvent) => void): this;
+    $on(event: 'warn' | 'info' | (string & {}), callback: (...args: any[]) => void): this;
+    $off(event: 'query', callback: (event: An5.An5QueryEvent) => void): this;
+    $off(event: 'error', callback: (event: An5.An5ErrorEvent) => void): this;
+    $off(event: 'warn' | 'info' | (string & {}), callback: (...args: any[]) => void): this;
+    $emit(_event: string, ..._args: any[]): void;
+    $use(_middleware: An5.An5Middleware): this;
     $transaction<R>(fn: (tx: An5Client) => Promise<R>, options?: An5.TransactionOptions): Promise<R>;
     $transaction<R>(list: Promise<R>[], options?: An5.TransactionOptions): Promise<R[]>;
     $begin(_options?: An5.TransactionOptions): Promise<An5Client>;
