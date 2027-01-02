@@ -137,6 +137,32 @@ final class An5ClientSqliteRuntimeTests: XCTestCase {
             try tx.transaction { _ in }
         })
 
+        // SQL parity checks: NULL-safe in/notIn, LIKE escaping, SortOrderInput nulls, and take(0).
+        _ = try db.user.create(User(id: "u_esc", email: "esc@example.com", name: "100%_!x literal"))
+        let inWithNull = try db.user.findMany(filter: ["name": ["in": ["alice", nil] as [Any?], "mode": "insensitive"]])
+        XCTAssertEqual(inWithNull.count, 2)
+        let notInWithNull = try db.user.findMany(filter: ["name": ["notIn": ["alice", nil] as [Any?], "mode": "insensitive"]])
+        XCTAssertEqual(notInWithNull.count, 3)
+        let onlyNullIn = try db.user.findMany(filter: ["name": ["in": [nil] as [Any?]]])
+        XCTAssertEqual(onlyNullIn.count, 1)
+        let likeEscaped = try db.user.findMany(filter: ["name": ["contains": "100%_!x"]])
+        XCTAssertEqual(likeEscaped.count, 1)
+        var nullsLast = Query()
+        nullsLast.orderBy("name", .desc, nulls: .last)
+        let lastRows = try db.user.findMany(nullsLast)
+        XCTAssertNil(lastRows.last?.name)
+        var nullsFirst = Query()
+        nullsFirst.orderBy("name", .asc, nulls: .first)
+        let firstRows = try db.user.findMany(nullsFirst)
+        XCTAssertNil(firstRows.first?.name)
+        XCTAssertEqual(try db.user.findMany(Query(skip: 1, take: 0)).count, 0)
+        var grpTakeZero = Aggregate()
+        grpTakeZero.by = ["userId"]
+        grpTakeZero.skip = 1
+        grpTakeZero.take = 0
+        XCTAssertEqual(try db.order.groupBy(grpTakeZero).count, 0)
+        _ = try db.user.delete(filter: ["id": "u_esc"])
+
         // Strict query validation
         XCTAssertThrowsError(try db.user.findMany(filter: ["nonexistent": "x"]))
         XCTAssertThrowsError(try db.user.findMany(filter: ["email": ["bogusOp": "x"]]))
