@@ -1280,3 +1280,67 @@ func TestGeneratedClientExternalVectorAndNBaseHybrid(t *testing.T) {
 		}
 	}
 }
+
+func TestGeneratedGoClientSqlParity(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	if _, err := db.Exec(`CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT, created_at DATETIME NOT NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`CREATE TABLE orders (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, total INTEGER NOT NULL, created_at DATETIME)`); err != nil {
+		t.Fatal(err)
+	}
+	client := an5.NewAn5DbContextWithConnStr(db, "sqlite")
+	ctx := context.Background()
+	now := time.Now().UTC()
+	for _, u := range []*an5.User{
+		{Id: "u1", Email: "alice@example.com", Name: an5.StringPtr("Alice"), CreatedAt: now},
+		{Id: "u2", Email: "bob@example.com", Name: an5.StringPtr("Bob"), CreatedAt: now},
+		{Id: "u3", Email: "carol@example.com", Name: nil, CreatedAt: now},
+		{Id: "u4", Email: "esc@example.com", Name: an5.StringPtr("100%_!x literal"), CreatedAt: now},
+	} {
+		if _, err := client.User.Create(ctx, u); err != nil {
+			t.Fatalf("Create %s: %v", u.Id, err)
+		}
+	}
+
+	likeEsc, err := client.User.FindMany(ctx, &an5.UserFindManyArgs{
+		Where: &an5.UserWhereInput{
+			Name: &an5.StringFilter{Contains: an5.StringPtr("100%_!x")},
+		},
+	})
+	if err != nil || len(likeEsc) != 1 || likeEsc[0].Id != "u4" {
+		t.Fatalf("LIKE literal escaping got %+v err=%v, want [u4]", likeEsc, err)
+	}
+
+	likeCI, err := client.User.FindMany(ctx, &an5.UserFindManyArgs{
+		Where: &an5.UserWhereInput{
+			Name: &an5.StringFilter{Contains: an5.StringPtr("100%_!X"), Mode: "insensitive"},
+		},
+	})
+	if err != nil || len(likeCI) != 1 || likeCI[0].Id != "u4" {
+		t.Fatalf("LIKE insensitive escaping got %+v err=%v, want [u4]", likeCI, err)
+	}
+
+	skipOne := 1
+	takeZero := 0
+	zeroRows, err := client.User.FindMany(ctx, &an5.UserFindManyArgs{
+		Skip: &skipOne,
+		Take: &takeZero,
+	})
+	if err != nil || len(zeroRows) != 0 {
+		t.Fatalf("FindMany skip=1 take=0 got len=%d err=%v, want 0", len(zeroRows), err)
+	}
+	zeroGroups, err := client.Order.GroupBy(ctx, &an5.OrderGroupByArgs{
+		By:   []string{"userId"},
+		Skip: &skipOne,
+		Take: &takeZero,
+	})
+	if err != nil || len(zeroGroups) != 0 {
+		t.Fatalf("GroupBy skip=1 take=0 got len=%d err=%v, want 0", len(zeroGroups), err)
+	}
+}
