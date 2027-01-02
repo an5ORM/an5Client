@@ -232,6 +232,35 @@ public final class An5ClientSqliteRuntime {
       checkEquals("groupBy skip(1) count", pagedGroups.size(), 2);
       checkEquals("groupBy skip(1) first userId", pagedGroups.get(0).get("userId"), "u2");
 
+      // SQL parity checks: NULL-safe in/notIn, LIKE escaping, SortOrderInput nulls, and take(0).
+      db.getUser().create(new User().withId("u_esc").withEmail("esc@example.com").withName("100%_!x literal"));
+      Map<String, Object> inNullFilter = new LinkedHashMap<String, Object>();
+      inNullFilter.put("in", Arrays.asList("alice", null));
+      inNullFilter.put("mode", "insensitive");
+      List<User> inWithNull = db.getUser().findMany(Collections.singletonMap("name", inNullFilter));
+      checkEquals("in with null + insensitive count", inWithNull.size(), 2);
+      Map<String, Object> notInNullFilter = new LinkedHashMap<String, Object>();
+      notInNullFilter.put("notIn", Arrays.asList("alice", null));
+      notInNullFilter.put("mode", "insensitive");
+      List<User> notInWithNull = db.getUser().findMany(Collections.singletonMap("name", notInNullFilter));
+      checkEquals("notIn with null + insensitive count", notInWithNull.size(), 3);
+      List<User> onlyNullIn = db.getUser().findMany(
+          Collections.singletonMap("name", Collections.singletonMap("in", Collections.singletonList(null))));
+      checkEquals("in [null] matches carol", onlyNullIn.size(), 1);
+      List<User> likeEscaped = db.getUser().findMany(
+          Collections.singletonMap("name", An5OrmTypes.StringFilter.has("100%_!x").toMap()));
+      checkEquals("LIKE literal escaping matches u_esc", likeEscaped.size(), 1);
+      List<User> nameNullsLast = db.getUser().findMany(new An5Query().orderBy("name", "desc", "last"));
+      check("orderBy desc nulls last puts null last", nameNullsLast.get(nameNullsLast.size() - 1).getName() == null);
+      List<User> nameNullsFirst = db.getUser().findMany(new An5Query().orderBy("name", "asc", "first"));
+      check("orderBy asc nulls first puts null first", nameNullsFirst.get(0).getName() == null);
+      List<Map<String, Object>> grpNullsFirst = db.getUser().groupBy(
+          new an5.adapters.An5GroupBy().by("name").count().orderBy("name", "asc", "first"));
+      check("groupBy orderBy asc nulls first puts null first", grpNullsFirst.get(0).get("name") == null);
+      checkEquals("findMany skip(1) take(0) empty", db.getUser().findMany(new An5Query().skip(1).take(0)).size(), 0);
+      checkEquals("groupBy skip(1) take(0) empty", db.getOrder().groupBy(new An5OrmTypes.OrderGroupBy().by("userId").skip(1).take(0)).size(), 0);
+      db.getUser().delete(Collections.singletonMap("id", "u_esc"));
+
       // Transaction rollback restores prior state.
       try {
         db.transaction(tx -> {

@@ -198,6 +198,37 @@ object An5ClientSqliteRuntime {
             checkEquals("groupBy skip(1) count", paged.size, 2)
             checkEquals("groupBy skip(1) first userId", paged[0]["userId"], "u2")
 
+            // SQL parity checks: NULL-safe in/notIn, LIKE escaping, SortOrderInput nulls, and take(0).
+            db.user.create(User(id = "u_esc", email = "esc@example.com", name = "100%_!x literal"))
+            val inWithNull = db.user.findMany(
+                mapOf("name" to mapOf("in" to listOf("alice", null), "mode" to "insensitive")),
+            )
+            checkEquals("in with null + insensitive count", inWithNull.size, 2)
+            val notInWithNull = db.user.findMany(
+                mapOf("name" to mapOf("notIn" to listOf("alice", null), "mode" to "insensitive")),
+            )
+            checkEquals("notIn with null + insensitive count", notInWithNull.size, 3)
+            val onlyNullIn = db.user.findMany(mapOf("name" to mapOf("in" to listOf(null))))
+            checkEquals("in [null] matches carol", onlyNullIn.size, 1)
+            val likeEscaped = db.user.findMany(
+                An5Orm.UserWhere(name = An5Orm.StringFilter.has("100%_!x")).build(),
+            )
+            checkEquals("LIKE literal escaping matches u_esc", likeEscaped.size, 1)
+            val nameNullsLast = db.user.findMany {
+                orderBy("name", Sort.DESC, an5.adapters.Nulls.LAST)
+            }
+            check("orderBy desc nulls last puts null last", nameNullsLast.last().name == null)
+            val nameNullsFirst = db.user.findMany {
+                orderBy("name", Sort.ASC, an5.adapters.Nulls.FIRST)
+            }
+            check("orderBy asc nulls first puts null first", nameNullsFirst.first().name == null)
+            val grpTakeZero = db.order.groupBy(
+                An5Orm.OrderGroupBy().by("userId").skip(1).take(0),
+            )
+            checkEquals("groupBy skip(1) take(0) empty", grpTakeZero.size, 0)
+            checkEquals("findMany skip(1) take(0) empty", db.user.findMany { skip(1); take(0) }.size, 0)
+            db.user.delete(mapOf("id" to "u_esc"))
+
             // Transaction rollback and nested transaction rejection
             var rolledBack = false
             try {
