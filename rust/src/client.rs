@@ -246,10 +246,13 @@ impl EmbeddingConfigTable {
     pub fn adapter(&self) -> &An5Adapter { self.db.adapter() }
 
     pub async fn find_many(&self, args: &EmbeddingConfigFindManyArgs) -> Result<Vec<EmbeddingConfig>> {
+        let r#where = to_value(&args.where_)?;
+        let order_by = to_value(&args.order_by)?;
+        if args.take == Some(0) { return Ok(Vec::new()); }
         let rows = self.db.table("EmbeddingConfig")
             .find_many(&FindManyArgs {
-                r#where: to_value(&args.where_)?,
-                order_by: to_value(&args.order_by)?,
+                r#where,
+                order_by,
                 take: args.take.unwrap_or(0),
                 skip: args.skip,
                 select: args.select.as_ref().map(|s| serde_json::json!(s)),
@@ -367,12 +370,16 @@ impl EmbeddingConfigTable {
     }
 
     pub async fn group_by(&self, args: &EmbeddingConfigGroupByArgs) -> Result<Vec<RowMap>> {
+        let r#where = to_value(&args.where_)?;
+        let having = to_value(&args.having)?;
+        let order_by = to_value(&args.order_by)?;
+        if args.take == Some(0) { return Ok(Vec::new()); }
         self.db.table("EmbeddingConfig")
             .group_by(&GroupByArgs {
                 by: Some(serde_json::json!(args.by)),
-                r#where: to_value(&args.where_)?,
-                having: to_value(&args.having)?,
-                order_by: to_value(&args.order_by)?,
+                r#where,
+                having,
+                order_by,
                 take: args.take.unwrap_or(0),
                 skip: args.skip,
                 count: args.count.clone(),
@@ -519,10 +526,13 @@ impl LlmConfigTable {
     pub fn adapter(&self) -> &An5Adapter { self.db.adapter() }
 
     pub async fn find_many(&self, args: &LlmConfigFindManyArgs) -> Result<Vec<LlmConfig>> {
+        let r#where = to_value(&args.where_)?;
+        let order_by = to_value(&args.order_by)?;
+        if args.take == Some(0) { return Ok(Vec::new()); }
         let rows = self.db.table("LlmConfig")
             .find_many(&FindManyArgs {
-                r#where: to_value(&args.where_)?,
-                order_by: to_value(&args.order_by)?,
+                r#where,
+                order_by,
                 take: args.take.unwrap_or(0),
                 skip: args.skip,
                 select: args.select.as_ref().map(|s| serde_json::json!(s)),
@@ -640,12 +650,16 @@ impl LlmConfigTable {
     }
 
     pub async fn group_by(&self, args: &LlmConfigGroupByArgs) -> Result<Vec<RowMap>> {
+        let r#where = to_value(&args.where_)?;
+        let having = to_value(&args.having)?;
+        let order_by = to_value(&args.order_by)?;
+        if args.take == Some(0) { return Ok(Vec::new()); }
         self.db.table("LlmConfig")
             .group_by(&GroupByArgs {
                 by: Some(serde_json::json!(args.by)),
-                r#where: to_value(&args.where_)?,
-                having: to_value(&args.having)?,
-                order_by: to_value(&args.order_by)?,
+                r#where,
+                having,
+                order_by,
                 take: args.take.unwrap_or(0),
                 skip: args.skip,
                 count: args.count.clone(),
@@ -792,10 +806,13 @@ impl UserTable {
     pub fn adapter(&self) -> &An5Adapter { self.db.adapter() }
 
     pub async fn find_many(&self, args: &UserFindManyArgs) -> Result<Vec<User>> {
+        let r#where = to_value(&args.where_)?;
+        let order_by = to_value(&args.order_by)?;
+        if args.take == Some(0) { return Ok(Vec::new()); }
         let rows = self.db.table("User")
             .find_many(&FindManyArgs {
-                r#where: to_value(&args.where_)?,
-                order_by: to_value(&args.order_by)?,
+                r#where,
+                order_by,
                 take: args.take.unwrap_or(0),
                 skip: args.skip,
                 select: args.select.as_ref().map(|s| serde_json::json!(s)),
@@ -913,12 +930,16 @@ impl UserTable {
     }
 
     pub async fn group_by(&self, args: &UserGroupByArgs) -> Result<Vec<RowMap>> {
+        let r#where = to_value(&args.where_)?;
+        let having = to_value(&args.having)?;
+        let order_by = to_value(&args.order_by)?;
+        if args.take == Some(0) { return Ok(Vec::new()); }
         self.db.table("User")
             .group_by(&GroupByArgs {
                 by: Some(serde_json::json!(args.by)),
-                r#where: to_value(&args.where_)?,
-                having: to_value(&args.having)?,
-                order_by: to_value(&args.order_by)?,
+                r#where,
+                having,
+                order_by,
                 take: args.take.unwrap_or(0),
                 skip: args.skip,
                 count: args.count.clone(),
@@ -1065,10 +1086,13 @@ impl OrderTable {
     pub fn adapter(&self) -> &An5Adapter { self.db.adapter() }
 
     pub async fn find_many(&self, args: &OrderFindManyArgs) -> Result<Vec<Order>> {
+        let r#where = to_value(&args.where_)?;
+        let order_by = to_value(&args.order_by)?;
+        if args.take == Some(0) { return Ok(Vec::new()); }
         let rows = self.db.table("Order")
             .find_many(&FindManyArgs {
-                r#where: to_value(&args.where_)?,
-                order_by: to_value(&args.order_by)?,
+                r#where,
+                order_by,
                 take: args.take.unwrap_or(0),
                 skip: args.skip,
                 select: args.select.as_ref().map(|s| serde_json::json!(s)),
@@ -1186,12 +1210,16 @@ impl OrderTable {
     }
 
     pub async fn group_by(&self, args: &OrderGroupByArgs) -> Result<Vec<RowMap>> {
+        let r#where = to_value(&args.where_)?;
+        let having = to_value(&args.having)?;
+        let order_by = to_value(&args.order_by)?;
+        if args.take == Some(0) { return Ok(Vec::new()); }
         self.db.table("Order")
             .group_by(&GroupByArgs {
                 by: Some(serde_json::json!(args.by)),
-                r#where: to_value(&args.where_)?,
-                having: to_value(&args.having)?,
-                order_by: to_value(&args.order_by)?,
+                r#where,
+                having,
+                order_by,
                 take: args.take.unwrap_or(0),
                 skip: args.skip,
                 count: args.count.clone(),

@@ -535,3 +535,86 @@ async fn generated_client_external_vector_store_routing() {
     let _ = hybrid_client.adapter().disconnect().await;
     let _ = std::fs::remove_file(path);
 }
+
+#[tokio::test]
+async fn generated_rust_client_sql_parity() {
+    let _ = sqlx::any::install_drivers(&[sqlx::sqlite::any::DRIVER]);
+    let path = std::env::temp_dir().join(format!("an5-generated-rust-parity-{}.sqlite", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let client = An5Client::connect(&format!("sqlite:file:{}?mode=rwc", path.display())).await.unwrap();
+    client.adapter().execute_raw(
+        "CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT, created_at TEXT)",
+        &[],
+    ).await.unwrap();
+    client.adapter().execute_raw(
+        "CREATE TABLE orders (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, total INTEGER NOT NULL, created_at TEXT)",
+        &[],
+    ).await.unwrap();
+
+    client.user().create(&UserCreateInput { email: "alice@example.com".into(), name: Some("Alice".into()), created_at: None }).await.unwrap();
+    client.user().create(&UserCreateInput { email: "bob@example.com".into(), name: Some("Bob".into()), created_at: None }).await.unwrap();
+    client.user().create(&UserCreateInput { email: "carol@example.com".into(), name: None, created_at: None }).await.unwrap();
+    client.user().create(&UserCreateInput { email: "esc@example.com".into(), name: Some("100%_!x literal".into()), created_at: None }).await.unwrap();
+
+    let users_tbl = client.adapter().table("User");
+    let in_with_null = users_tbl.find_many(&FindManyArgs {
+        r#where: Some(json!({ "name": { "in": ["alice", Value::Null], "mode": "insensitive" } })),
+        ..Default::default()
+    }).await.unwrap();
+    assert_eq!(in_with_null.len(), 2);
+
+    let not_in_with_null = users_tbl.find_many(&FindManyArgs {
+        r#where: Some(json!({ "name": { "notIn": ["alice", Value::Null], "mode": "insensitive" } })),
+        ..Default::default()
+    }).await.unwrap();
+    assert_eq!(not_in_with_null.len(), 2);
+
+    let only_null_in = users_tbl.find_many(&FindManyArgs {
+        r#where: Some(json!({ "name": { "in": [Value::Null] } })),
+        ..Default::default()
+    }).await.unwrap();
+    assert_eq!(only_null_in.len(), 1);
+
+    let like_escaped = client.user().find_many(&UserFindManyArgs {
+        where_: Some(UserWhereInput {
+            name: Some(StringFilter {
+                contains: Some("100%_!x".into()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        }),
+        ..Default::default()
+    }).await.unwrap();
+    assert_eq!(like_escaped.len(), 1);
+    assert_eq!(like_escaped[0].email, "esc@example.com");
+
+    let nulls_last = users_tbl.find_many(&FindManyArgs {
+        order_by: Some(json!({ "name": { "sort": "desc", "nulls": "last" } })),
+        ..Default::default()
+    }).await.unwrap();
+    assert!(nulls_last.last().unwrap().get("name").map(|v| v.is_null()).unwrap_or(true));
+
+    let nulls_first = users_tbl.find_many(&FindManyArgs {
+        order_by: Some(json!({ "name": { "sort": "asc", "nulls": "first" } })),
+        ..Default::default()
+    }).await.unwrap();
+    assert!(nulls_first.first().unwrap().get("name").map(|v| v.is_null()).unwrap_or(true));
+
+    let take_zero_find = client.user().find_many(&UserFindManyArgs {
+        skip: 1,
+        take: Some(0),
+        ..Default::default()
+    }).await.unwrap();
+    assert!(take_zero_find.is_empty());
+
+    let take_zero_group = client.order().group_by(&OrderGroupByArgs {
+        by: vec!["userId".into()],
+        skip: 1,
+        take: Some(0),
+        ..Default::default()
+    }).await.unwrap();
+    assert!(take_zero_group.is_empty());
+
+    let _ = client.adapter().disconnect().await;
+    let _ = std::fs::remove_file(path);
+}
