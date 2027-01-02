@@ -1,5 +1,6 @@
 """Exercise the generated Python client through its real SQLite, PostgreSQL, and SQL Server adapters."""
 from datetime import datetime, timezone
+import json
 import os
 from pathlib import Path
 import sys
@@ -14,7 +15,7 @@ if adapter_source.is_dir():
     sys.path.insert(0, str(adapter_source))
 from an5_adapter import set_adapter_metadata
 from an5_client import An5Client, An5DatabaseError, An5NotFoundError
-from an5_metadata import MODEL_FIELDS, MODEL_TO_TABLE, RELATION_MAP
+from an5_metadata import CONTRACT_VERSION, MODEL_FIELDS, MODEL_TO_TABLE, RELATION_MAP
 from an5_orm_types import (
     IntFilter,
     NumberFilter,
@@ -548,6 +549,67 @@ class LiveClientMssqlTest(unittest.TestCase):
             self.skipTest("pyodbc + SQL Server ODBC driver not installed")
 
         _run_live_generated_client_suite(self, "mssql", mssql_url)
+
+
+class GeneratedClientContractParityTest(unittest.TestCase):
+    def test_contract_version_and_sql_parity_through_generated_python_client(self):
+        ir_path = root / "typescript" / "an5-ir.json"
+        ir = json.loads(ir_path.read_text(encoding="utf-8"))
+        self.assertEqual(CONTRACT_VERSION, ir["schemaVersion"])
+
+        with tempfile.TemporaryDirectory(prefix="an5-client-parity-") as directory:
+            with An5Client("sqlite:" + str(Path(directory) / "parity.sqlite")) as client:
+                client.execute_raw(
+                    "CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT, created_at TEXT)"
+                )
+                client.user.create({"id": "1", "email": "1@example.com", "name": "VIP"})
+                client.user.create({"id": "2", "email": "2@example.com", "name": None})
+                client.user.create({"id": "3", "email": "3@example.com", "name": "100%_!x"})
+                client.user.create({"id": "4", "email": "4@example.com", "name": "alpha"})
+
+                in_null = client.user.find_many(
+                    UserFindManyArgs(
+                        where=UserWhereInput(name=StringFilter(in_=["vip", None], mode="insensitive")),
+                        order_by=UserOrderByInput(id="asc"),
+                    )
+                )
+                self.assertEqual([r["id"] for r in in_null], ["1", "2"])
+
+                not_in_null = client.user.find_many(
+                    UserFindManyArgs(
+                        where=UserWhereInput(name=StringFilter(not_in=["vip", None], mode="insensitive")),
+                        order_by=UserOrderByInput(id="asc"),
+                    )
+                )
+                self.assertEqual([r["id"] for r in not_in_null], ["3", "4"])
+
+                only_null = client.user.find_many(
+                    UserFindManyArgs(
+                        where=UserWhereInput(name=StringFilter(in_=[None])),
+                        order_by=UserOrderByInput(id="asc"),
+                    )
+                )
+                self.assertEqual([r["id"] for r in only_null], ["2"])
+
+                escaped = client.user.find_many(
+                    UserFindManyArgs(
+                        where=UserWhereInput(name=StringFilter(contains="100%_!x")),
+                    )
+                )
+                self.assertEqual([r["id"] for r in escaped], ["3"])
+
+                nulls_last = client.user.find_many(
+                    UserFindManyArgs(order_by=UserOrderByInput(name={"sort": "desc", "nulls": "last"}))
+                )
+                self.assertEqual(nulls_last[-1]["id"], "2")
+
+                nulls_first = client.user.find_many(
+                    UserFindManyArgs(order_by=UserOrderByInput(name={"sort": "asc", "nulls": "first"}))
+                )
+                self.assertEqual(nulls_first[0]["id"], "2")
+
+                self.assertEqual(client.user.find_many(UserFindManyArgs(skip=1, take=0)), [])
+                self.assertEqual(client.user.group_by(by=["name"], skip=1, take=0), [])
 
 
 if __name__ == "__main__":
